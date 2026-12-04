@@ -54,6 +54,7 @@ func load_photo_catalog():
 			imported.append(path)
 			photo_credits.append(entry)
 	if not imported.is_empty(): photos = imported
+	else: push_warning("Photo catalog missing; using development placeholders")
 func w(i:int)->String: return WORDS[lang][i]
 func clear_screen():
 	drag = -1
@@ -118,43 +119,86 @@ func photo_card(parent:Control, index:int, dimensions:Vector2, action:Callable):
 	image.offset_bottom = -7
 	b.pressed.connect(action)
 	return b
+func place_label(parent:Control, value:String, rect:Rect2, font_size:int, color:Color):
+	var l=Label.new()
+	l.text=value
+	l.position=rect.position
+	l.size=rect.size
+	l.add_theme_font_size_override("font_size",font_size)
+	l.add_theme_color_override("font_color",color)
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+func place_button(parent:Control,value:String,rect:Rect2,action:Callable,accent:Color):
+	var b=Button.new()
+	b.text=value
+	b.position=rect.position
+	b.size=rect.size
+	style_button(b,accent)
+	parent.add_child(b)
+	b.pressed.connect(action)
+	return b
 func show_home():
-	screen = "home"
+	screen="home"
 	clear_screen()
-	panel()
-	ui.position = Vector2(32,34)
-	ui.size = Vector2(656,1210)
-	ui.add_theme_constant_override("separation",16)
-	var brand = TextureRect.new()
-	brand.texture = preload("res://art/ui/brand.svg")
-	brand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	brand.custom_minimum_size = Vector2(640,200)
-	ui.add_child(brand)
-	photo_card(ui,image_index,Vector2(650,430),show_gallery)
-	var play = button("▶  "+w(0),show_gallery)
-	play.custom_minimum_size.y = 102
-	style_button(play,Color("23864d"))
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation",12)
-	ui.add_child(row)
-	for item in [[phrase(["Gallery","المعرض","Galeria","Галерея","Galeri"]),show_gallery],[phrase(["Daily","يومي","Diário","День","Günlük"]),daily_puzzle]]:
-		var b = Button.new()
-		b.text = item[0]
-		b.icon = preload("res://art/ui/gallery.svg") if row.get_child_count()==0 else preload("res://art/ui/daily.svg")
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width",48)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 100
-		style_button(b,Color("24576d"))
-		row.add_child(b)
-		b.pressed.connect(item[1])
-	if FileAccess.file_exists(SAVE): button(w(1),restore)
-	var settings = button(w(2)+"  •  "+lang.to_upper(),show_languages)
-	settings.icon = preload("res://art/ui/settings.svg")
-	settings.expand_icon = true
-	settings.add_theme_constant_override("icon_max_width",42)
-	if not photo_credits.is_empty(): button(phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),show_credits)
+	var root=Control.new()
+	root.size=Vector2(720,1280)
+	add_child(root)
+	var hero=TextureRect.new()
+	hero.texture=load(photos[image_index])
+	hero.position=Vector2(0,0)
+	hero.size=Vector2(720,650)
+	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	root.add_child(hero)
+	var shade=ColorRect.new()
+	shade.color=Color(0.025,0.07,0.10,0.27)
+	shade.size=hero.size
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+	var brand=TextureRect.new()
+	brand.texture=preload("res://art/ui/brand.svg")
+	brand.position=Vector2(86,20)
+	brand.size=Vector2(548,170)
+	brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	root.add_child(brand)
+	var gear=place_button(root,"",Rect2(628,24,66,66),show_languages,Color("24576d"))
+	gear.icon=preload("res://art/ui/settings.svg")
+	gear.expand_icon=true
+	var surface=Panel.new()
+	surface.position=Vector2(24,490)
+	surface.size=Vector2(672,690)
+	var st=StyleBoxFlat.new()
+	st.bg_color=Color("f5efe2")
+	st.set_corner_radius_all(34)
+	st.shadow_color=Color(0,0,0,0.25)
+	st.shadow_size=18
+	surface.add_theme_stylebox_override("panel",st)
+	root.add_child(surface)
+	var title=place_label(surface,phrase(["Your next escape","رحلتك القادمة","Seu próximo desafio","Ваш новый пазл","Yeni yapbozunuz"]),Rect2(26,20,620,64),42,Color("193b46"))
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	place_button(surface,phrase(["Start a puzzle","ابدأ لغزًا","Jogar agora","Начать пазл","Yapboza başla"]),Rect2(28,100,616,98),show_gallery,Color("23864d"))
+	var subtitle=place_label(surface,phrase(["Explore collections","استكشف المجموعات","Explore coleções","Коллекции","Koleksiyonlar"]),Rect2(28,218,616,55),29,Color("193b46"))
+	if lang=="ar": subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	for i in range(mini(3,photos.size())):
+		var card=TextureButton.new()
+		card.texture_normal=load(photos[i])
+		card.ignore_texture_size=true
+		card.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
+		card.position=Vector2(28+i*208,280)
+		card.size=Vector2(200,150)
+		surface.add_child(card)
+		card.pressed.connect(func(): image_index=i; difficulty())
+	place_button(surface,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(28,452,616,86),daily_puzzle,Color("24576d"))
+	if FileAccess.file_exists(SAVE):
+		place_button(surface,w(1),Rect2(28,552,616,82),restore,Color("24576d"))
+	else:
+		place_button(surface,phrase(["Browse gallery","تصفح المعرض","Ver galeria","Галерея","Galeri"]),Rect2(28,552,616,82),show_gallery,Color("24576d"))
+	if not photo_credits.is_empty():
+		var credits=place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(170,1194,380,66),show_credits,Color("24576d"))
+		credits.add_theme_font_size_override("font_size",22)
 func daily_puzzle():
 	var date = Time.get_date_dict_from_system()
 	image_index = (int(date.year)*372+int(date.month)*31+int(date.day))%photos.size()
