@@ -33,9 +33,13 @@ var active_touch = -1
 var offset = Vector2.ZERO
 var progress: Label
 var image_index = 0
+var kids_mode = false
+var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","res://art/kids/space.svg"]
+var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
 	load_photo_catalog()
+	scenic_photos=photos.duplicate()
 	lang = OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
 	show_home()
@@ -140,6 +144,9 @@ func place_button(parent:Control,value:String,rect:Rect2,action:Callable,accent:
 	b.pressed.connect(action)
 	return b
 func show_home():
+	kids_mode=false
+	photos=scenic_photos.duplicate()
+	image_index=clampi(image_index,0,photos.size()-1)
 	screen="home"
 	clear_screen()
 	var root=Control.new()
@@ -197,7 +204,8 @@ func show_home():
 		card.size=Vector2(200,150)
 		surface.add_child(card)
 		card.pressed.connect(func(): image_index=i; difficulty())
-	place_button(surface,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(28,452,616,86),daily_puzzle,Color("24576d"))
+	place_button(surface,phrase(["Kids & family","الأطفال والعائلة","Crianças e família","Дети и семья","Çocuk ve aile"]),Rect2(28,452,302,86),open_family,Color("23864d"))
+	place_button(surface,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(342,452,302,86),daily_puzzle,Color("24576d"))
 	if FileAccess.file_exists(SAVE):
 		place_button(surface,w(1),Rect2(28,552,616,82),restore,Color("24576d"))
 	else:
@@ -205,6 +213,11 @@ func show_home():
 	if not photo_credits.is_empty():
 		var credits=place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(170,1194,380,66),show_credits,Color("24576d"))
 		credits.add_theme_font_size_override("font_size",22)
+func open_family():
+	kids_mode=true
+	photos=family_photos.duplicate()
+	image_index=0
+	show_gallery()
 func daily_puzzle():
 	var date = Time.get_date_dict_from_system()
 	image_index = (int(date.year)*372+int(date.month)*31+int(date.day))%photos.size()
@@ -272,7 +285,9 @@ func show_gallery():
 		tile.add_child(b)
 		b.pressed.connect(func(): image_index=i; difficulty())
 		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
-		if i<photo_credits.size() and str(photo_credits[i].get("category",""))=="flowers":
+		if kids_mode:
+			category=phrase(["Illustrations","رسومات","Ilustrações","Рисунки","Çizimler"])
+		elif i<photo_credits.size() and str(photo_credits[i].get("category",""))=="flowers":
 			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
 		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("193b46"))
 		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -291,6 +306,7 @@ func difficulty():
 	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var choices=[Vector2i(3,2),Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
+	if kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(4,3),Vector2i(6,4)]
 	for i in range(choices.size()):
 		var dims=choices[i]
 		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,470+floori(float(i)/2)*160,315,136),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
@@ -413,12 +429,14 @@ func save_game():
 	var p=[]
 	for v in positions: p.append([v.x,v.y])
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked}))
+	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode}))
 func restore():
 	var f=FileAccess.open(SAVE,FileAccess.READ)
 	if not f: return
 	var d=JSON.parse_string(f.get_as_text())
 	if not d is Dictionary: return
+	kids_mode=bool(d.get("kids",false))
+	photos=family_photos.duplicate() if kids_mode else scenic_photos.duplicate()
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
 	start(true)
@@ -486,6 +504,17 @@ func capture_screens():
 		push_error("Completed puzzle visual comparison failed: "+str(good))
 		get_tree().quit(9)
 		return
+	open_family()
+	await capture_frame("06-family-gallery")
+	difficulty()
+	await capture_frame("07-family-difficulty")
+	cols=3
+	rows=2
+	start(false)
+	if meshes.size()!=6:
+		get_tree().quit(10)
+		return
+	await capture_frame("08-family-gameplay")
 	get_tree().quit()
 
 func show_credits():
