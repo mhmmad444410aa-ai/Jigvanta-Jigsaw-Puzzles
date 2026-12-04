@@ -23,8 +23,10 @@ jobs:
         run: python3 tools/import_photos.py
       - name: Import CC0 interface sounds
         run: python3 tools/import_audio.py
-      - name: Import required CC0 Adventure interface kit
-        run: python3 tools/import_adventure.py
+      - name: Import required Wenrexa CC0 casual interface kit
+        run: |
+          python3 -m pip install --user Pillow
+          python3 tools/import_casual.py
       - name: Import licensed wood and interface typeface
         run: python3 tools/import_finish.py
       - name: Validate six replacement assets
@@ -41,5 +43,8 @@ jobs:
         if: always()
         with:
           name: Jigvanta-real-screenshots
-          path: screenshots/*.png
+          path: |
+            screenshots/*.png
+            art/casual/credits.json
+            art/casual/*.png
           if-no-files-found: error

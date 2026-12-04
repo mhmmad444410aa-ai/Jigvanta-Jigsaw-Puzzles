@@ -7,8 +7,9 @@ const WORDS = {
 "ru":["Играть","Продолжить","Язык","Выберите сложность","Подсказка","Главная","Готово!","Детали"],
 "tr":["Oyna","Devam et","Dil","Zorluk seç","İpucu","Ana sayfa","Tamamlandı!","Parça"]}
 var ui_skin: Theme
-var adventure_button: Texture2D
-var adventure_panel: Texture2D
+var casual_button: Texture2D
+var casual_panel: Texture2D
+var casual_primary: Texture2D
 var wood_texture: Texture2D
 var lang = "en"
 var screen = "home"
@@ -110,8 +111,9 @@ func label(s:String, sz:int):
 	return l
 func install_skin():
 	ui_skin=Theme.new()
-	if ResourceLoader.exists("res://art/adventure/button.png"): adventure_button=load("res://art/adventure/button.png")
-	if ResourceLoader.exists("res://art/adventure/panel.png"): adventure_panel=load("res://art/adventure/panel.png")
+	if ResourceLoader.exists("res://art/casual/button.png"): casual_button=load("res://art/casual/button.png")
+	if ResourceLoader.exists("res://art/casual/panel.png"): casual_panel=load("res://art/casual/panel.png")
+	if ResourceLoader.exists("res://art/casual/primary.png"): casual_primary=load("res://art/casual/primary.png")
 	var font_path="res://art/external_ui/interface.ttf"
 	if ResourceLoader.exists(font_path): ui_skin.default_font=load(font_path)
 	ui_skin.default_font_size=26
@@ -140,7 +142,7 @@ func style_button(b:Button, accent:Color):
 		st.shadow_size=6 if state!="pressed" else 0
 		st.shadow_offset=Vector2(0,5)
 		b.add_theme_stylebox_override(state,st)
-		var file="res://art/adventure/button.png"
+		var file="res://art/casual/primary.png" if primary else "res://art/casual/button.png"
 		if ResourceLoader.exists(file) and state!="disabled":
 			var skin=StyleBoxTexture.new()
 			skin.texture=load(file)
@@ -148,7 +150,7 @@ func style_button(b:Button, accent:Color):
 			for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 				skin.set_texture_margin(side,margin)
 				skin.set_content_margin(side,10)
-			skin.modulate_color=Color(0.76,0.76,0.76) if state=="pressed" else (Color(1.0,0.91,0.70) if primary else Color.WHITE)
+			skin.modulate_color=Color(0.78,0.78,0.78) if state=="pressed" else (Color(1.12,1.12,1.12) if state=="hover" else Color.WHITE)
 			b.add_theme_stylebox_override(state,skin)
 func button(s:String, action:Callable):
 	var b = Button.new()
@@ -270,7 +272,7 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	card.add_child(pic)
 	pic.position=Vector2(8,8)
 	pic.size=Vector2(rect.size.x-16,rect.size.y-160)
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var title_label=place_label(card,title,Rect2(8,rect.size.y-145,rect.size.x-16,58),29,Color("fff5df"))
 	title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var details=place_label(card,subtitle,Rect2(8,rect.size.y-91,rect.size.x-16,40),21,Color("f5dfbc"))
@@ -316,10 +318,10 @@ func light_surface(parent:Control,rect:Rect2):
 	st.shadow_color=Color(0,0,0,0.24)
 	st.shadow_size=12
 	p.add_theme_stylebox_override("panel",st)
-	if adventure_panel != null:
+	if casual_panel != null:
 		var skin=StyleBoxTexture.new()
-		skin.texture=adventure_panel
-		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_texture_margin(side,minf(22.0,minf(adventure_panel.get_width(),adventure_panel.get_height())/3.0))
+		skin.texture=casual_panel
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_texture_margin(side,minf(22.0,minf(casual_panel.get_width(),casual_panel.get_height())/3.0))
 		p.add_theme_stylebox_override("panel",skin)
 	parent.add_child(p)
 	return p
@@ -336,7 +338,7 @@ func show_gallery():
 	clear_screen()
 	var root=gallery_root(phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),show_home)
 	var surface=light_surface(root,Rect2(20,120,680,1130))
-	var intro=place_label(surface,phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("193b46"))
+	var intro=place_label(surface,phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("fff4dc"))
 	intro.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var scroll=ScrollContainer.new()
 	scroll.position=Vector2(20,175)
@@ -417,7 +419,7 @@ func difficulty():
 		var dims=choices[i]
 		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,545+floori(float(i)/2)*190,315,165),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
 		b.add_theme_font_size_override("font_size",32)
-	var footer=place_label(surface,phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(20,975,640,80),26,Color("49616a"))
+	var footer=place_label(surface,phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(20,975,640,80),26,Color("e6edf8"))
 	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func start(restoring:bool):
 	screen="game"; clear_screen()
@@ -529,7 +531,7 @@ func draw_frame(rect:Rect2):
 	draw_style_box(inner,rect.grow(-9))
 func _draw():
 	for y in range(0,1280,8):
-		draw_rect(Rect2(0,y,720,8),Color("30486c").lerp(Color("101a31"),float(y)/1280.0))
+		draw_rect(Rect2(0,y,720,8),Color("385581").lerp(Color("211d42"),float(y)/1280.0))
 	if screen=="game":
 		draw_frame(Rect2(origin-Vector2(19,19),Vector2(cols,rows)*cell+Vector2(38,38)))
 		draw_texture_rect(wood_texture,Rect2(origin,Vector2(cols,rows)*cell),false)
@@ -628,8 +630,8 @@ func capture_frame(name:String):
 		get_tree().quit(3)
 
 func capture_screens():
-	if adventure_button == null or adventure_panel == null:
-		push_error("Required adventure UI textures missing")
+	if casual_button == null or casual_panel == null or casual_primary == null:
+		push_error("Required casual UI textures missing")
 		get_tree().quit(12)
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://screenshots"))
