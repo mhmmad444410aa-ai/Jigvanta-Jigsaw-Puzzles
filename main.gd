@@ -100,11 +100,13 @@ func style_button(b:Button, accent:Color):
 	b.add_theme_color_override("font_outline_color",Color("112436"))
 	b.add_theme_constant_override("outline_size",4)
 	var asset = "emerald" if accent.g > accent.b else "navy"
+	var external="res://art/external_ui/"+("green" if asset=="emerald" else "blue")+".png"
+	var external_texture: Texture2D = load(external) if ResourceLoader.exists(external) else null
 	for state in ["normal","hover","pressed","focus"]:
 		var st = StyleBoxTexture.new()
-		st.texture = load("res://art/ui/"+asset+".svg")
+		st.texture = external_texture if external_texture != null else load("res://art/ui/"+asset+".svg")
 		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
-			st.set_texture_margin(side,30)
+			st.set_texture_margin(side,minf(30.0,minf(st.texture.get_width(),st.texture.get_height())/3.0))
 		st.modulate_color = Color(0.85,0.85,0.85) if state=="pressed" else Color.WHITE
 		b.add_theme_stylebox_override(state,st)
 func button(s:String, action:Callable):
