@@ -37,7 +37,7 @@ jobs:
       - name: Capture actual running game
         run: |
           mkdir -p screenshots
-          timeout 180 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --rendering-method gl_compatibility --resolution 720x1280 -- --capture
+          timeout 180 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --audio-driver Dummy --rendering-method gl_compatibility --resolution 720x1280 -- --capture
           for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed 06-family-gallery 07-family-difficulty 08-family-gameplay 09-victory 10-home-ar 10-home-pt 10-home-ru 10-home-tr 11-difficulty-ar 11-difficulty-pt 11-difficulty-ru 11-difficulty-tr; do test -s screenshots/$f.png; done
       - uses: actions/upload-artifact@v4
         if: always()

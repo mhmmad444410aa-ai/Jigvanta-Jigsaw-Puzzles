@@ -88,6 +88,10 @@ func load_photo_catalog():
 	if not imported.is_empty(): photos = imported
 	else: push_warning("Photo catalog missing; using development placeholders")
 func w(i:int)->String: return WORDS[lang][i]
+func mount_screen(scene_resource:PackedScene):
+	var view=scene_resource.instantiate()
+	add_child(view)
+	view.configure(self)
 func clear_screen():
 	drag = -1
 	active_touch = -1
@@ -210,79 +214,7 @@ func show_home():
 	image_index=clampi(image_index,0,photos.size()-1)
 	screen="home"
 	clear_screen()
-	var root=Control.new()
-	root.size=Vector2(720,1280)
-	root.clip_contents=true
-	add_child(root)
-	var hero=TextureRect.new()
-	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	hero.texture=load(scenic_photos[0])
-	hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(hero)
-	hero.size=Vector2(720,405)
-	var shade=ColorRect.new()
-	shade.color=Color(0.03,0.07,0.15,0.48)
-	shade.size=hero.size
-	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
-	var emblem=TextureRect.new()
-	emblem.texture=preload("res://art/ui/emblem.svg")
-	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.position=Vector2(305,5)
-	emblem.size=Vector2(110,110)
-	emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(emblem)
-	var brand=place_label(root,"JIGVANTA",Rect2(28,110,664,84),70,Color("ffe2a0"))
-	brand.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	brand.add_theme_color_override("font_outline_color",Color("17233b"))
-	brand.add_theme_constant_override("outline_size",8)
-	var sub=place_label(root,"J I G S A W   P U Z Z L E S",Rect2(20,198,680,44),24,Color.WHITE)
-	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	place_button(root,"⚙",Rect2(620,18,74,70),show_languages,Color("24576d"))
-	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(135,259,450,90),daily_puzzle,Color("23864d"))
-	var h=place_label(root,phrase(["Choose your collection","اختر مجموعتك","Escolha sua coleção","Выберите коллекцию","Koleksiyonunu seç"]),Rect2(28,410,664,56),32,Color("fff1d5"))
-	h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	mode_card(root,Rect2(24,465,216,540),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("655197"))
-	mode_card(root,Rect2(252,465,216,540),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("9b573d"))
-	mode_card(root,Rect2(480,465,216,540),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("31567b"))
-	var resume=place_button(root,w(1),Rect2(26,1050,326,92),restore,Color("24576d"))
-	resume.disabled=not FileAccess.file_exists(SAVE)
-	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(368,1050,326,92),show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
-func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
-	var card=Panel.new()
-	card.position=rect.position
-	card.size=rect.size
-	card.clip_contents=true
-	var st=StyleBoxFlat.new()
-	st.bg_color=accent
-	st.set_corner_radius_all(24)
-	st.set_border_width_all(3)
-	st.border_color=Color("efc97c")
-	st.shadow_color=Color(0,0,0,0.35)
-	st.shadow_size=8
-	card.add_theme_stylebox_override("panel",st)
-	parent.add_child(card)
-	var pic=TextureRect.new()
-	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture=load(path)
-	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	card.add_child(pic)
-	pic.position=Vector2(8,8)
-	pic.size=Vector2(rect.size.x-16,rect.size.y-160)
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var title_label=place_label(card,title,Rect2(8,rect.size.y-145,rect.size.x-16,58),29,Color("fff5df"))
-	title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var details=place_label(card,subtitle,Rect2(8,rect.size.y-91,rect.size.x-16,40),21,Color("f5dfbc"))
-	details.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var hit=Button.new()
-	hit.flat=true
-	hit.position=Vector2.ZERO
-	hit.size=rect.size
-	card.add_child(hit)
-	hit.pressed.connect(func(): open_mode(mode))
+	mount_screen(preload("res://ui/home.tscn"))
 func open_mode(mode:String):
 	collection_filter="all"
 	play_mode=mode
@@ -325,102 +257,18 @@ func light_surface(parent:Control,rect:Rect2):
 		p.add_theme_stylebox_override("panel",skin)
 	parent.add_child(p)
 	return p
-func gallery_root(title:String,back:Callable):
-	var root=Control.new()
-	root.size=Vector2(720,1280)
-	add_child(root)
+func populate_header(root:Control,title:String,back:Callable):
 	place_button(root,"‹",Rect2(24,24,76,76),back,Color("24576d"))
 	var heading=place_label(root,title,Rect2(112,22,580,80),39,Color("f8f2df"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	return root
 func show_gallery():
 	screen="gallery"
 	clear_screen()
-	var root=gallery_root(phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),show_home)
-	var surface=light_surface(root,Rect2(20,120,680,1130))
-	var intro=place_label(surface,phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("fff4dc"))
-	intro.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var scroll=ScrollContainer.new()
-	scroll.position=Vector2(20,175)
-	scroll.size=Vector2(640,925)
-	var filters=HBoxContainer.new()
-	filters.position=Vector2(20,80)
-	filters.size=Vector2(640,75)
-	filters.add_theme_constant_override("separation",8)
-	surface.add_child(filters)
-	for key in ["all","art","photo"]:
-		if kids_mode and key=="photo": continue
-		if play_mode=="classic" and key=="art": continue
-		var fb=Button.new()
-		fb.text={"all":phrase(["All","الكل","Todos","Все","Tümü"]),"art":phrase(["Art","رسومات","Arte","Рисунки","Çizim"]),"photo":phrase(["Photos","صور","Fotos","Фото","Fotoğraf"])}[key]
-		fb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		style_button(fb,Color("23864d") if collection_filter==key else Color("24576d"))
-		fb.add_theme_font_size_override("font_size",24)
-		filters.add_child(fb)
-		fb.pressed.connect(func(): collection_filter=key; show_gallery())
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	surface.add_child(scroll)
-	var grid=GridContainer.new()
-	grid.columns=2
-	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",18)
-	scroll.add_child(grid)
-	for i in range(photos.size()):
-		var is_art=family_photos.has(photos[i])
-		if collection_filter=="art" and not is_art: continue
-		if collection_filter=="photo" and is_art: continue
-		var tile=Panel.new()
-		tile.clip_contents=true
-		tile.custom_minimum_size=Vector2(300,265)
-		var st=StyleBoxFlat.new()
-		st.bg_color=Color("233e61")
-		st.set_border_width_all(3)
-		st.border_color=Color("d9b16b")
-		st.set_corner_radius_all(18)
-		tile.add_theme_stylebox_override("panel",st)
-		grid.add_child(tile)
-		var b=TextureButton.new()
-		b.texture_normal=load(photos[i])
-		b.ignore_texture_size=true
-		b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
-		b.position=Vector2(8,8)
-		b.size=Vector2(284,205)
-		tile.add_child(b)
-		b.pressed.connect(func(): image_index=i; difficulty())
-		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
-		if is_art:
-			var art_names={"balloons":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
-			category=art_names.get(photos[i].get_file().get_basename().replace("_3d","").replace("family_",""),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
-		elif i-(family_photos.size() if play_mode=="family" else 0)<photo_credits.size() and str(photo_credits[i-(family_photos.size() if play_mode=="family" else 0)].get("category",""))=="flowers":
-			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
-		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("fff2d8"))
-		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mount_screen(preload("res://ui/gallery.tscn"))
 func difficulty():
 	screen="difficulty"
 	clear_screen()
-	var root=gallery_root(w(3),show_gallery)
-	var surface=light_surface(root,Rect2(20,120,680,1130))
-	var preview=TextureRect.new()
-	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	preview.texture=load(photos[image_index])
-	preview.position=Vector2(20,20)
-	preview.size=Vector2(640,440)
-	preview.clip_contents=true
-	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	surface.add_child(preview)
-	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,465,640,60),32,Color("193b46"))
-	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var choices=[Vector2i(3,2),Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
-	if kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(3,3),Vector2i(4,3)]
-	elif play_mode=="family": choices=[Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8)]
-	else: choices=[Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
-	for i in range(choices.size()):
-		var dims=choices[i]
-		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,545+floori(float(i)/2)*190,315,165),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
-		b.add_theme_font_size_override("font_size",32)
-	var footer=place_label(surface,phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(20,975,640,80),26,Color("e6edf8"))
-	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mount_screen(preload("res://ui/difficulty.tscn"))
 func start(restoring:bool):
 	screen="game"; clear_screen()
 	victory_shown=false
@@ -531,7 +379,7 @@ func draw_frame(rect:Rect2):
 	draw_style_box(inner,rect.grow(-9))
 func _draw():
 	for y in range(0,1280,8):
-		draw_rect(Rect2(0,y,720,8),Color("385581").lerp(Color("211d42"),float(y)/1280.0))
+		draw_rect(Rect2(0,y,720,8),Color("506658").lerp(Color("253c35"),float(y)/1280.0))
 	if screen=="game":
 		draw_frame(Rect2(origin-Vector2(19,19),Vector2(cols,rows)*cell+Vector2(38,38)))
 		draw_texture_rect(wood_texture,Rect2(origin,Vector2(cols,rows)*cell),false)
@@ -782,32 +630,7 @@ func layout_tray():
 func show_victory():
 	screen="victory"
 	clear_screen()
-	var root=Control.new()
-	root.size=Vector2(720,1280)
-	add_child(root)
-	var heading=place_label(root,w(6),Rect2(24,55,672,95),58,Color("ffe1a0"))
-	if not capture_mode:
-		root.modulate.a=0.0
-		create_tween().tween_property(root,"modulate:a",1.0,0.26)
-	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	play_effect("win")
-	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)
-	var star=place_label(root,"★ ".repeat(stars)+"☆ ".repeat(3-stars),Rect2(24,155,672,100),68,Color("ffd15e"))
-	star.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var surface=light_surface(root,Rect2(24,280,672,590))
-	var pic=TextureRect.new()
-	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture=tex
-	pic.position=Vector2(16,16)
-	pic.size=Vector2(640,460)
-	surface.add_child(pic)
-	var info=place_label(surface,str(cols*rows)+" "+w(7)+"   •   "+str(int(elapsed_seconds))+" s",Rect2(16,490,640,75),36,Color("193b46"))
-	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	place_button(root,phrase(["Next puzzle","اللغز التالي","Próximo puzzle","Следующий пазл","Sonraki yapboz"]),Rect2(24,900,672,100),func(): image_index=(image_index+1)%photos.size(); difficulty(),Color("23864d"))
-	place_button(root,phrase(["Replay","إعادة اللعب","Jogar novamente","Повторить","Tekrar oyna"]),Rect2(24,1020,326,90),func(): start(false),Color("24576d"))
-	place_button(root,w(5),Rect2(370,1020,326,90),show_home,Color("24576d"))
-
+	mount_screen(preload("res://ui/victory.tscn"))
 func is_edge(id:int)->bool:
 	var x=id%cols
 	var y=floori(float(id)/cols)
