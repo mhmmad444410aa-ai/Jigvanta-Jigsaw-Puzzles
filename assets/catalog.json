@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "id": "mountain_reflection",
+    "file": "File:Landscape with mountain, forest and lake with reflection.jpg",
+    "category": "nature",
+    "reviewed": true
+  },
+  {
+    "id": "swiss_lake",
+    "file": "File:Mountain lake in Switzerland.jpg",
+    "category": "nature",
+    "reviewed": true
+  },
+  {
+    "id": "carpathians",
+    "file": "File:Landscape of the Carpathians.jpg",
+    "category": "nature",
+    "reviewed": true
+  },
+  {
+    "id": "flower_garden",
+    "file": "File:Beautiful Flower Garden.jpg",
+    "category": "flowers",
+    "reviewed": true
+  },
+  {
+    "id": "garden_flowers",
+    "file": "File:A garden flowers.jpg",
+    "category": "flowers",
+    "reviewed": true
+  },
+  {
+    "id": "flowers",
+    "file": "File:Flowers (27964084886).jpg",
+    "category": "flowers",
+    "reviewed": true
+  }
+]
