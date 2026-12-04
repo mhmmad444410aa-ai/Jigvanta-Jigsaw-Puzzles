@@ -34,6 +34,8 @@ var offset = Vector2.ZERO
 var progress: Label
 var image_index = 0
 var kids_mode = false
+var play_mode = "classic"
+var victory_shown = false
 var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","res://art/kids/space.svg"]
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
@@ -145,80 +147,62 @@ func place_button(parent:Control,value:String,rect:Rect2,action:Callable,accent:
 	return b
 func show_home():
 	kids_mode=false
+	play_mode="classic"
 	photos=scenic_photos.duplicate()
 	image_index=clampi(image_index,0,photos.size()-1)
 	screen="home"
 	clear_screen()
 	var root=Control.new()
 	root.size=Vector2(720,1280)
+	root.clip_contents=true
 	add_child(root)
-	var hero=TextureRect.new()
-	hero.texture=load(photos[1 if photos.size()>1 else 0])
-	hero.position=Vector2(0,0)
-	hero.size=Vector2(720,650)
-	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	root.add_child(hero)
-	var shade=ColorRect.new()
-	shade.color=Color(0.025,0.07,0.10,0.27)
-	shade.size=hero.size
-	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
-	var brand=TextureRect.new()
-	brand.texture=preload("res://art/ui/brand.svg")
-	brand.position=Vector2(290,28)
-	brand.size=Vector2(140,100)
-	brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	root.add_child(brand)
-	var brand_name=place_label(root,"JIGVANTA",Rect2(30,125,660,110),76,Color("ffe3a3"))
-	brand_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	brand_name.add_theme_color_override("font_outline_color",Color("112436"))
-	brand_name.add_theme_constant_override("outline_size",12)
-	var brand_sub=place_label(root,"JIGSAW PUZZLES",Rect2(30,230,660,55),32,Color.WHITE)
-	brand_sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var gear=place_button(root,"",Rect2(628,24,66,66),show_languages,Color("24576d"))
-	gear.text="⚙"
-	gear.add_theme_font_size_override("font_size",38)
-	var surface=Panel.new()
-	surface.position=Vector2(24,490)
-	surface.size=Vector2(672,690)
+	var title=place_label(root,"JIGVANTA",Rect2(24,25,580,88),58,Color("ffdf9b"))
+	title.add_theme_color_override("font_outline_color",Color("081c26"))
+	title.add_theme_constant_override("outline_size",5)
+	place_label(root,"JIGSAW PUZZLES",Rect2(28,110,580,45),24,Color("c9dfda"))
+	var gear=place_button(root,"⚙",Rect2(620,32,76,76),show_languages,Color("24576d"))
+	gear.add_theme_font_size_override("font_size",32)
+	mode_card(root,Rect2(24,180,672,280),"res://art/kids/balloons.svg",phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),phrase(["4–12 pieces","٤–١٢ قطعة","4–12 peças","4–12 деталей","4–12 parça"]),"kids",Color("d66e55"))
+	mode_card(root,Rect2(24,480,672,280),"res://art/kids/garden.svg",phrase(["Family","العائلة","Família","Семья","Aile"]),phrase(["12–96 pieces","١٢–٩٦ قطعة","12–96 peças","12–96 деталей","12–96 parça"]),"family",Color("258a79"))
+	mode_card(root,Rect2(24,780,672,280),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),phrase(["24–200 pieces","٢٤–٢٠٠ قطعة","24–200 peças","24–200 деталей","24–200 parça"]),"classic",Color("396d94"))
+	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(24,1080,326,84),daily_puzzle,Color("23864d"))
+	var resume=place_button(root,w(1),Rect2(370,1080,326,84),restore,Color("24576d"))
+	resume.disabled=not FileAccess.file_exists(SAVE)
+	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(180,1180,360,68),show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
+func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
+	var card=Panel.new()
+	card.position=rect.position
+	card.size=rect.size
+	card.clip_contents=true
 	var st=StyleBoxFlat.new()
-	st.bg_color=Color("f5efe2")
-	st.set_corner_radius_all(34)
-	st.shadow_color=Color(0,0,0,0.25)
-	st.shadow_size=18
-	surface.add_theme_stylebox_override("panel",st)
-	root.add_child(surface)
-	var title=place_label(surface,phrase(["Your next escape","رحلتك القادمة","Seu próximo desafio","Ваш новый пазл","Yeni yapbozunuz"]),Rect2(26,20,620,64),42,Color("193b46"))
-	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	place_button(surface,phrase(["Start a puzzle","ابدأ لغزًا","Jogar agora","Начать пазл","Yapboza başla"]),Rect2(28,100,616,98),show_gallery,Color("23864d"))
-	var subtitle=place_label(surface,phrase(["Explore collections","استكشف المجموعات","Explore coleções","Коллекции","Koleksiyonlar"]),Rect2(28,218,616,55),29,Color("193b46"))
-	if lang=="ar": subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	for i in range(mini(3,photos.size())):
-		var card=TextureButton.new()
-		card.texture_normal=load(photos[i])
-		card.ignore_texture_size=true
-		card.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
-		card.position=Vector2(28+i*208,280)
-		card.size=Vector2(200,150)
-		surface.add_child(card)
-		card.pressed.connect(func(): image_index=i; difficulty())
-	place_button(surface,phrase(["Kids & family","الأطفال والعائلة","Crianças e família","Дети и семья","Çocuk ve aile"]),Rect2(28,452,302,86),open_family,Color("23864d"))
-	place_button(surface,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(342,452,302,86),daily_puzzle,Color("24576d"))
-	if FileAccess.file_exists(SAVE):
-		place_button(surface,w(1),Rect2(28,552,616,82),restore,Color("24576d"))
-	else:
-		place_button(surface,phrase(["Browse gallery","تصفح المعرض","Ver galeria","Галерея","Galeri"]),Rect2(28,552,616,82),show_gallery,Color("24576d"))
-	if not photo_credits.is_empty():
-		var credits=place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(170,1194,380,66),show_credits,Color("24576d"))
-		credits.add_theme_font_size_override("font_size",22)
-func open_family():
-	kids_mode=true
-	photos=family_photos.duplicate()
+	st.bg_color=accent
+	st.set_corner_radius_all(26)
+	st.shadow_size=8
+	card.add_theme_stylebox_override("panel",st)
+	parent.add_child(card)
+	var pic=TextureRect.new()
+	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.texture=load(path)
+	pic.position=Vector2(8,8)
+	pic.size=Vector2(656,172)
+	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	card.add_child(pic)
+	place_label(card,title,Rect2(20,180,390,55),38,Color.WHITE)
+	place_label(card,subtitle,Rect2(22,230,390,38),23,Color.WHITE)
+	place_button(card,"▶",Rect2(525,190,120,72),func(): open_mode(mode),Color("23864d"))
+func open_mode(mode:String):
+	play_mode=mode
+	kids_mode=mode=="kids"
+	photos=family_photos.duplicate() if kids_mode else (family_photos+scenic_photos if mode=="family" else scenic_photos.duplicate())
 	image_index=0
 	show_gallery()
+func open_family():
+	open_mode("kids")
 func daily_puzzle():
+	play_mode="classic"
+	kids_mode=false
+	photos=scenic_photos.duplicate()
 	var date = Time.get_date_dict_from_system()
 	image_index = (int(date.year)*372+int(date.month)*31+int(date.day))%photos.size()
 	cols=6
@@ -297,16 +281,19 @@ func difficulty():
 	var root=gallery_root(w(3),show_gallery)
 	var surface=light_surface(root,Rect2(20,120,680,1130))
 	var preview=TextureRect.new()
+	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	preview.texture=load(photos[image_index])
 	preview.position=Vector2(20,20)
 	preview.size=Vector2(640,355)
-	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	preview.clip_contents=true
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	surface.add_child(preview)
 	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var choices=[Vector2i(3,2),Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
-	if kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(4,3),Vector2i(6,4)]
+	if kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(3,3),Vector2i(4,3)]
+	elif play_mode=="family": choices=[Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8)]
+	else: choices=[Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
 	for i in range(choices.size()):
 		var dims=choices[i]
 		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,470+floori(float(i)/2)*160,315,136),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
@@ -315,10 +302,11 @@ func difficulty():
 	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func start(restoring:bool):
 	screen="game"; clear_screen()
+	victory_shown=false
 	tray_page=0
 	preview_on=true
 	tray_ids.clear()
-	tex=load(photos[image_index]); cell=600.0/cols
+	tex=load(photos[image_index]); cell=minf(600.0/cols,450.0/rows)
 	origin=Vector2(60,220)
 	paths.clear(); meshes.clear()
 	if not restoring:
@@ -332,6 +320,13 @@ func start(restoring:bool):
 			for p in poly: uv.append((p+Vector2(x,y)*cell)/Vector2(cols*cell,rows*cell)*tex.get_size())
 			var node=Polygon2D.new(); node.polygon=poly; node.uv=uv; node.texture=tex
 			node.antialiased=true
+			var shadow=Polygon2D.new()
+			shadow.polygon=poly
+			shadow.color=Color(0,0,0,0.24)
+			shadow.position=Vector2(3,5)
+			shadow.show_behind_parent=true
+			shadow.name="PieceShadow"
+			node.add_child(shadow)
 			add_child(node); meshes.append(node)
 			if not restoring:
 				positions.append(Vector2.ZERO)
@@ -416,6 +411,8 @@ func _input(e):
 		positions[i]=meshes[i].position; save_game(); refresh()
 func lock_piece(i:int):
 	locked[i]=true; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
+	var shadow=meshes[i].get_node_or_null("PieceShadow")
+	if shadow: shadow.hide()
 	tray_ids.erase(i)
 	layout_tray()
 func hint():
@@ -424,19 +421,23 @@ func hint():
 func refresh():
 	meter.value=locked.count(true)
 	progress.text=w(6) if locked.count(true)==locked.size() else str(locked.count(true))+" / "+str(locked.size())+" "+w(7)
+	if locked.count(true)==locked.size() and not victory_shown and not capture_mode:
+		victory_shown=true
+		show_victory.call_deferred()
 func save_game():
 	if capture_mode: return
 	var p=[]
 	for v in positions: p.append([v.x,v.y])
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode}))
+	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode,"mode":play_mode}))
 func restore():
 	var f=FileAccess.open(SAVE,FileAccess.READ)
 	if not f: return
 	var d=JSON.parse_string(f.get_as_text())
 	if not d is Dictionary: return
 	kids_mode=bool(d.get("kids",false))
-	photos=family_photos.duplicate() if kids_mode else scenic_photos.duplicate()
+	play_mode=str(d.get("mode","kids" if kids_mode else "classic"))
+	photos=family_photos.duplicate() if kids_mode else (family_photos+scenic_photos if play_mode=="family" else scenic_photos.duplicate())
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
 	start(true)
@@ -504,6 +505,8 @@ func capture_screens():
 		push_error("Completed puzzle visual comparison failed: "+str(good))
 		get_tree().quit(9)
 		return
+	show_victory()
+	await capture_frame("09-victory")
 	open_family()
 	await capture_frame("06-family-gallery")
 	difficulty()
@@ -572,3 +575,27 @@ func layout_tray():
 			meshes[id].position=Vector2(55+(slot%across)*cell*1.48,790+floori(float(slot)/across)*cell*1.48)
 			positions[id]=meshes[id].position
 	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)
+
+func show_victory():
+	screen="victory"
+	clear_screen()
+	var root=Control.new()
+	root.size=Vector2(720,1280)
+	add_child(root)
+	var heading=place_label(root,w(6),Rect2(24,55,672,95),58,Color("ffe1a0"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var star=place_label(root,"★  ★  ★",Rect2(24,155,672,100),68,Color("ffd15e"))
+	star.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var surface=light_surface(root,Rect2(24,280,672,590))
+	var pic=TextureRect.new()
+	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture=tex
+	pic.position=Vector2(16,16)
+	pic.size=Vector2(640,460)
+	surface.add_child(pic)
+	var info=place_label(surface,str(cols*rows)+" "+w(7),Rect2(16,490,640,75),36,Color("193b46"))
+	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	place_button(root,phrase(["Next puzzle","اللغز التالي","Próximo puzzle","Следующий пазл","Sonraki yapboz"]),Rect2(24,900,672,100),func(): image_index=(image_index+1)%photos.size(); difficulty(),Color("23864d"))
+	place_button(root,phrase(["Replay","إعادة اللعب","Jogar novamente","Повторить","Tekrar oyna"]),Rect2(24,1020,326,90),func(): start(false),Color("24576d"))
+	place_button(root,w(5),Rect2(370,1020,326,90),show_home,Color("24576d"))
