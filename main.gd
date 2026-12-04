@@ -6,6 +6,8 @@ const WORDS = {
 "pt":["Jogar","Continuar","Idioma","Escolha a dificuldade","Dica","Início","Concluído!","Peças"],
 "ru":["Играть","Продолжить","Язык","Выберите сложность","Подсказка","Главная","Готово!","Детали"],
 "tr":["Oyna","Devam et","Dil","Zorluk seç","İpucu","Ana sayfa","Tamamlandı!","Parça"]}
+var ui_skin: Theme
+var wood_texture: Texture2D
 var lang = "en"
 var screen = "home"
 var ui: VBoxContainer
@@ -50,9 +52,10 @@ var family_photos = ["res://art/kids/balloons_deluxe.svg","res://art/kids/garden
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
+	install_skin()
 	load_rewards()
-	load_3d_art()
 	load_photo_catalog()
+	load_3d_art()
 	scenic_photos=photos.duplicate()
 	lang = OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
@@ -63,11 +66,11 @@ func _ready():
 func load_3d_art():
 	var kinds=["balloons","garden","space","train","fruit","village"]
 	for i in range(kinds.size()):
-		var path="res://art/kids/"+kinds[i]+"_3d.png"
+		var path="res://art/photos/family_"+kinds[i]+".jpg"
 		if ResourceLoader.exists(path): family_photos[i]=path
 	if "--capture" in OS.get_cmdline_user_args():
 		for path in family_photos:
-			assert(path.ends_with("_3d.png"),"Missing rendered 3D artwork: "+path)
+			assert(path.begins_with("res://art/photos/family_"),"Missing reviewed artwork: "+path)
 func load_photo_catalog():
 	var file = FileAccess.open("res://art/photos/credits.json",FileAccess.READ)
 	if not file: return
@@ -77,7 +80,7 @@ func load_photo_catalog():
 	for entry in data:
 		var path = "res://art/photos/" + str(entry.get("id","")) + ".jpg"
 		if ResourceLoader.exists(path):
-			imported.append(path)
+			if not str(entry.get("id","")).begins_with("family_"): imported.append(path)
 			photo_credits.append(entry)
 	if not imported.is_empty(): photos = imported
 	else: push_warning("Photo catalog missing; using development placeholders")
@@ -103,6 +106,14 @@ func label(s:String, sz:int):
 	l.add_theme_font_size_override("font_size",sz)
 	ui.add_child(l)
 	return l
+func install_skin():
+	ui_skin=Theme.new()
+	var font_path="res://art/external_ui/interface.ttf"
+	if ResourceLoader.exists(font_path): ui_skin.default_font=load(font_path)
+	ui_skin.default_font_size=26
+	theme=ui_skin
+	var wood_path="res://art/external_ui/wood.jpg"
+	wood_texture=load(wood_path) if ResourceLoader.exists(wood_path) else preload("res://art/ui/wood.svg")
 func style_button(b:Button, accent:Color):
 	var primary=accent.g>accent.b
 	var base=Color("bd7825") if primary else Color("203e65")
@@ -111,6 +122,8 @@ func style_button(b:Button, accent:Color):
 	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		b.add_theme_color_override(key,ink)
 	b.add_theme_color_override("font_disabled_color",Color("b6bcc9"))
+	b.add_theme_color_override("font_outline_color",Color("17233b"))
+	b.add_theme_constant_override("outline_size",3)
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var st=StyleBoxFlat.new()
 		st.bg_color=base.lightened(0.14) if state=="hover" else (base.darkened(0.18) if state=="pressed" else base)
@@ -123,6 +136,16 @@ func style_button(b:Button, accent:Color):
 		st.shadow_size=6 if state!="pressed" else 0
 		st.shadow_offset=Vector2(0,5)
 		b.add_theme_stylebox_override(state,st)
+		var file="res://art/external_ui/"+("yellow" if primary else "blue")+".png"
+		if ResourceLoader.exists(file) and state!="disabled":
+			var skin=StyleBoxTexture.new()
+			skin.texture=load(file)
+			var margin=minf(18.0,minf(skin.texture.get_width(),skin.texture.get_height())/3.0)
+			for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+				skin.set_texture_margin(side,margin)
+				skin.set_content_margin(side,10)
+			skin.modulate_color=Color(0.82,0.82,0.82) if state=="pressed" else Color.WHITE
+			b.add_theme_stylebox_override(state,skin)
 func button(s:String, action:Callable):
 	var b = Button.new()
 	b.text = s
@@ -160,6 +183,7 @@ func place_label(parent:Control, value:String, rect:Rect2, font_size:int, color:
 	l.add_theme_font_size_override("font_size",font_size)
 	l.add_theme_color_override("font_color",color)
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
@@ -196,11 +220,19 @@ func show_home():
 	shade.size=hero.size
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
-	var brand=place_label(root,"JIGVANTA",Rect2(28,65,664,105),76,Color("ffe2a0"))
+	var emblem=TextureRect.new()
+	emblem.texture=preload("res://art/ui/emblem.svg")
+	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	emblem.position=Vector2(305,5)
+	emblem.size=Vector2(110,110)
+	emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(emblem)
+	var brand=place_label(root,"JIGVANTA",Rect2(28,110,664,84),70,Color("ffe2a0"))
 	brand.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	brand.add_theme_color_override("font_outline_color",Color("17233b"))
 	brand.add_theme_constant_override("outline_size",8)
-	var sub=place_label(root,"J I G S A W   P U Z Z L E S",Rect2(20,171,680,44),24,Color.WHITE)
+	var sub=place_label(root,"J I G S A W   P U Z Z L E S",Rect2(20,198,680,44),24,Color.WHITE)
 	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	place_button(root,"⚙",Rect2(620,18,74,70),show_languages,Color("24576d"))
 	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(135,259,450,90),daily_puzzle,Color("23864d"))
@@ -322,14 +354,16 @@ func show_gallery():
 	grid.add_theme_constant_override("v_separation",18)
 	scroll.add_child(grid)
 	for i in range(photos.size()):
-		var is_art=photos[i].begins_with("res://art/kids/")
+		var is_art=family_photos.has(photos[i])
 		if collection_filter=="art" and not is_art: continue
 		if collection_filter=="photo" and is_art: continue
 		var tile=Panel.new()
 		tile.clip_contents=true
 		tile.custom_minimum_size=Vector2(300,265)
 		var st=StyleBoxFlat.new()
-		st.bg_color=Color.WHITE
+		st.bg_color=Color("233e61")
+		st.set_border_width_all(3)
+		st.border_color=Color("d9b16b")
 		st.set_corner_radius_all(18)
 		tile.add_theme_stylebox_override("panel",st)
 		grid.add_child(tile)
@@ -344,10 +378,10 @@ func show_gallery():
 		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
 		if is_art:
 			var art_names={"balloons":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
-			category=art_names.get(photos[i].get_file().get_basename().replace("_3d",""),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
+			category=art_names.get(photos[i].get_file().get_basename().replace("_3d","").replace("family_",""),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
 		elif i-(family_photos.size() if play_mode=="family" else 0)<photo_credits.size() and str(photo_credits[i-(family_photos.size() if play_mode=="family" else 0)].get("category",""))=="flowers":
 			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
-		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("193b46"))
+		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("fff2d8"))
 		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func difficulty():
 	screen="difficulty"
@@ -360,7 +394,7 @@ func difficulty():
 	preview.position=Vector2(20,20)
 	preview.size=Vector2(640,355)
 	preview.clip_contents=true
-	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	surface.add_child(preview)
 	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -399,8 +433,8 @@ func start(restoring:bool):
 			node.antialiased=true
 			var shadow=Polygon2D.new()
 			shadow.polygon=poly
-			shadow.color=Color(0,0,0,0.24)
-			shadow.position=Vector2(3,5)
+			shadow.color=Color(0.09,0.045,0.02,0.55)
+			shadow.position=Vector2(3,6)
 			shadow.show_behind_parent=true
 			shadow.name="PieceShadow"
 			node.add_child(shadow)
@@ -410,7 +444,8 @@ func start(restoring:bool):
 				locked.append(false)
 			node.position=Vector2(positions[y*cols+x][0],positions[y*cols+x][1]) if restoring else positions[y*cols+x]
 			positions[y*cols+x]=node.position
-			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=1.7; line.antialiased=true; line.default_color=Color(0.12,0.09,0.07,0.75); node.add_child(line)
+			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=1.25; line.antialiased=true; line.default_color=Color(0.12,0.09,0.07,0.78); node.add_child(line)
+			var bevel=Line2D.new(); bevel.points=poly; bevel.closed=true; bevel.width=1.0; bevel.antialiased=true; bevel.position=Vector2(0,-0.7); bevel.default_color=Color(1,0.92,0.75,0.48); node.add_child(bevel)
 			if not locked[y*cols+x]: tray_ids.append(y*cols+x)
 			else:
 				node.position=target(y*cols+x)
@@ -433,7 +468,7 @@ func start(restoring:bool):
 	meter.show_percentage=false
 	meter.custom_minimum_size=Vector2(0,18)
 	var fill=StyleBoxFlat.new()
-	fill.bg_color=Color("5ecba1")
+	fill.bg_color=Color("e7b758")
 	fill.set_corner_radius_all(9)
 	meter.add_theme_stylebox_override("fill",fill)
 	var track=StyleBoxFlat.new()
@@ -486,10 +521,10 @@ func _draw():
 		draw_rect(Rect2(0,y,720,8),Color("30486c").lerp(Color("101a31"),float(y)/1280.0))
 	if screen=="game":
 		draw_frame(Rect2(origin-Vector2(19,19),Vector2(cols,rows)*cell+Vector2(38,38)))
-		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(origin,Vector2(cols,rows)*cell),false)
+		draw_texture_rect(wood_texture,Rect2(origin,Vector2(cols,rows)*cell),false)
 		if preview_on: draw_texture_rect(tex,Rect2(origin,Vector2(cols,rows)*cell),false,Color(1,1,1,0.16))
 		draw_frame(Rect2(24,756,672,368))
-		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(38,770,644,340),false,Color(0.8,0.75,0.68))
+		draw_texture_rect(wood_texture,Rect2(38,770,644,340),false,Color(0.8,0.75,0.68))
 		for i in range(paths.size()):
 			var p=PackedVector2Array()
 			for v in paths[i]: p.append(v+target(i))
@@ -515,11 +550,12 @@ func _input(e):
 		for node in children:
 			var i=meshes.find(node)
 			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(pos-node.position,paths[i]):
-				drag=i; offset=pos-node.position; node.z_index=10; break
+				drag=i; offset=pos-node.position; node.z_index=10; node.get_node("PieceShadow").position=Vector2(7,10); break
 	if motion and drag>=0: meshes[drag].position=pos-offset
 	if release and drag>=0:
 		var i=drag; drag=-1
 		meshes[i].z_index=0
+		meshes[i].get_node("PieceShadow").position=Vector2(3,6)
 		if meshes[i].position.distance_to(target(i))<cell*0.35: lock_piece(i)
 		else: layout_tray()
 		positions[i]=meshes[i].position; save_game(); refresh()
@@ -644,6 +680,13 @@ func capture_screens():
 		get_tree().quit(10)
 		return
 	await capture_frame("08-family-gameplay")
+	for code in ["ar","pt","ru","tr"]:
+		lang=code
+		show_home()
+		await capture_frame("10-home-"+code)
+		open_mode("kids")
+		difficulty()
+		await capture_frame("11-difficulty-"+code)
 	get_tree().quit()
 
 func show_credits():
@@ -726,6 +769,9 @@ func show_victory():
 	root.size=Vector2(720,1280)
 	add_child(root)
 	var heading=place_label(root,w(6),Rect2(24,55,672,95),58,Color("ffe1a0"))
+	if not capture_mode:
+		root.modulate.a=0.0
+		create_tween().tween_property(root,"modulate:a",1.0,0.26)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	play_effect("win")
 	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)

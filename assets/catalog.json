@@ -34,5 +34,41 @@
     "file": "File:Flowers (27964084886).jpg",
     "category": "flowers",
     "reviewed": true
+  },
+  {
+    "id": "family_balloons",
+    "file": "File:Cappadocia ballon.jpg",
+    "category": "balloons",
+    "reviewed": true
+  },
+  {
+    "id": "family_garden",
+    "file": "File:Chatsworth House - 06.jpg",
+    "category": "garden",
+    "reviewed": true
+  },
+  {
+    "id": "family_space",
+    "file": "File:Nebulae Hubble NASA.jpg",
+    "category": "space",
+    "reviewed": true
+  },
+  {
+    "id": "family_train",
+    "file": "File:Furka-Steam-Engine(2).jpg",
+    "category": "train",
+    "reviewed": true
+  },
+  {
+    "id": "family_fruit",
+    "file": "File:Basket of apples - Sarah Stierch.jpg",
+    "category": "fruit",
+    "reviewed": true
+  },
+  {
+    "id": "family_village",
+    "file": "File:Houses-in-Burano.jpg",
+    "category": "village",
+    "reviewed": true
   }
 ]

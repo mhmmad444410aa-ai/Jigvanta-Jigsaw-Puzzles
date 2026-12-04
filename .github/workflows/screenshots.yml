@@ -25,18 +25,18 @@ jobs:
         run: python3 tools/import_audio.py
       - name: Import external UI assets
         run: python3 tools/import_ui.py
-      - name: Render six original 3D puzzle illustrations
+      - name: Import licensed wood and interface typeface
+        run: python3 tools/import_finish.py
+      - name: Validate six replacement assets
         run: |
-          sudo apt-get install -y blender
-          blender -b -t 4 --python-exit-code 11 --python tools/render_dioramas.py
-          for f in balloons garden space train fruit village; do test -s art/kids/${f}_3d.png; done
+          for f in balloons garden space train fruit village; do test -s art/photos/family_${f}.jpg; done
       - name: Import project
         run: godot --headless --editor --import --path . --quit
       - name: Capture actual running game
         run: |
           mkdir -p screenshots
-          timeout 120 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --rendering-method gl_compatibility --resolution 720x1280 -- --capture
-          for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed 06-family-gallery 07-family-difficulty 08-family-gameplay 09-victory; do test -s screenshots/$f.png; done
+          timeout 180 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --rendering-method gl_compatibility --resolution 720x1280 -- --capture
+          for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed 06-family-gallery 07-family-difficulty 08-family-gameplay 09-victory 10-home-ar 10-home-pt 10-home-ru 10-home-tr 11-difficulty-ar 11-difficulty-pt 11-difficulty-ru 11-difficulty-tr; do test -s screenshots/$f.png; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
