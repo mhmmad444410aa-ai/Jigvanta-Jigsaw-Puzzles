@@ -211,29 +211,86 @@ func show_languages():
 	label(w(2),48)
 	for code in WORDS:
 		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
+func light_surface(parent:Control,rect:Rect2):
+	var p=Panel.new()
+	p.position=rect.position
+	p.size=rect.size
+	var st=StyleBoxFlat.new()
+	st.bg_color=Color("f5efe2")
+	st.set_corner_radius_all(30)
+	st.shadow_color=Color(0,0,0,0.24)
+	st.shadow_size=12
+	p.add_theme_stylebox_override("panel",st)
+	parent.add_child(p)
+	return p
+func gallery_root(title:String,back:Callable):
+	var root=Control.new()
+	root.size=Vector2(720,1280)
+	add_child(root)
+	place_button(root,"‹",Rect2(24,24,76,76),back,Color("24576d"))
+	var heading=place_label(root,title,Rect2(112,22,580,80),39,Color("fff0cf"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	return root
 func show_gallery():
-	screen = "gallery"
-	clear_screen(); panel(); label(phrase(["Puzzle gallery","معرض الألغاز","Galeria","Галерея пазлов","Yapboz galerisi"]),40)
-	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(630,930)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	ui.add_child(scroll)
-	var grid = GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	screen="gallery"
+	clear_screen()
+	var root=gallery_root(phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),show_home)
+	var surface=light_surface(root,Rect2(20,120,680,1130))
+	var intro=place_label(surface,phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("193b46"))
+	intro.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var scroll=ScrollContainer.new()
+	scroll.position=Vector2(20,90)
+	scroll.size=Vector2(640,1010)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	surface.add_child(scroll)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",12)
+	grid.add_theme_constant_override("v_separation",18)
 	scroll.add_child(grid)
 	for i in range(photos.size()):
-		photo_card(grid,i,Vector2(300,250),func(): image_index=i; difficulty())
-	button(w(5),show_home)
+		var tile=Panel.new()
+		tile.custom_minimum_size=Vector2(300,265)
+		var st=StyleBoxFlat.new()
+		st.bg_color=Color.WHITE
+		st.set_corner_radius_all(18)
+		tile.add_theme_stylebox_override("panel",st)
+		grid.add_child(tile)
+		var b=TextureButton.new()
+		b.texture_normal=load(photos[i])
+		b.ignore_texture_size=true
+		b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
+		b.position=Vector2(8,8)
+		b.size=Vector2(284,205)
+		tile.add_child(b)
+		b.pressed.connect(func(): image_index=i; difficulty())
+		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
+		if i<photo_credits.size() and str(photo_credits[i].get("category",""))=="flowers":
+			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
+		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("193b46"))
+		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func difficulty():
-	screen = "difficulty"
-	clear_screen(); panel(); label(w(3),38)
-	photo_card(ui,image_index,Vector2(630,270),show_gallery)
-	for dims in [Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(15,10),Vector2i(20,10)]:
-		button(str(dims.x*dims.y)+" "+w(7),func(): cols=dims.x; rows=dims.y; start(false))
-	button(w(5),show_home)
+	screen="difficulty"
+	clear_screen()
+	var root=gallery_root(w(3),show_gallery)
+	var surface=light_surface(root,Rect2(20,120,680,1130))
+	var preview=TextureRect.new()
+	preview.texture=load(photos[image_index])
+	preview.position=Vector2(20,20)
+	preview.size=Vector2(640,355)
+	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	surface.add_child(preview)
+	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var choices=[Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(15,10),Vector2i(20,10)]
+	for i in range(choices.size()):
+		var dims=choices[i]
+		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,470+floori(float(i)/2)*160,315,136),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
+		b.add_theme_font_size_override("font_size",32)
+	var footer=place_label(surface,phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(20,975,640,80),26,Color("49616a"))
+	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func start(restoring:bool):
 	screen="game"; clear_screen()
 	tray_page=0
