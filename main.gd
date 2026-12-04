@@ -1,4 +1,5 @@
 extends Control
+const BoardSkin = preload("res://ui/board_skin.gd")
 const SAVE = "user://puzzle.json"
 const WORDS = {
 "en":["Play","Continue","Language","Choose difficulty","Hint","Home","Completed!","Pieces"],
@@ -312,35 +313,19 @@ func start(restoring:bool):
 				node.position=target(y*cols+x)
 				shadow.hide()
 	if not restoring: tray_ids.shuffle()
-	panel(); ui.position=Vector2(40,18); ui.size=Vector2(640,180)
-	ui.add_theme_constant_override("separation",8)
-	var header=HBoxContainer.new()
-	ui.add_child(header)
-	progress=Label.new()
-	progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	progress.add_theme_font_size_override("font_size",30)
-	header.add_child(progress)
-	elapsed_label=Label.new()
-	elapsed_label.add_theme_font_size_override("font_size",28)
-	header.add_child(elapsed_label)
-	elapsed_label.text="00:00"
-	meter=ProgressBar.new()
-	meter.max_value=cols*rows
-	meter.show_percentage=false
-	meter.custom_minimum_size=Vector2(0,18)
-	var fill=StyleBoxFlat.new()
-	fill.bg_color=Color("e7b758")
-	fill.set_corner_radius_all(9)
-	meter.add_theme_stylebox_override("fill",fill)
-	var track=StyleBoxFlat.new()
-	track.bg_color=Color("29485c")
-	track.set_corner_radius_all(9)
-	meter.add_theme_stylebox_override("background",track)
-	ui.add_child(meter)
-	var bar=HBoxContainer.new(); ui.add_child(bar)
-	for entry in [[w(5),show_home],[w(4),hint]]:
-		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(310,65); style_button(b,Color("24576d")); bar.add_child(b); b.pressed.connect(entry[1])
-	setup_tray_controls()
+	var hud=preload("res://ui/gameplay.tscn").instantiate()
+	add_child(hud)
+	hud.configure(self)
+	progress=hud.progress
+	elapsed_label=hud.elapsed
+	meter=hud.meter
+	tray_label=hud.tray_label
+	hud.home_requested.connect(show_home)
+	hud.hint_requested.connect(hint)
+	hud.page_requested.connect(func(delta:int): tray_page=maxi(0,tray_page+delta); layout_tray())
+	hud.preview_requested.connect(func(): preview_on=not preview_on; queue_redraw())
+	hud.edges_requested.connect(func(): edge_only=not edge_only; tray_page=0; layout_tray())
+	hud.shuffle_requested.connect(func(): tray_ids.shuffle(); layout_tray())
 	layout_tray()
 	refresh(); save_game(); queue_redraw()
 func piece_polygon(x:int,y:int)->PackedVector2Array:
@@ -361,35 +346,9 @@ func piece_polygon(x:int,y:int)->PackedVector2Array:
 	return a
 func edge_sign(x:int,y:int,axis:int)->int: return 1 if (x*7+y*11+axis)%2==0 else -1
 func target(i:int)->Vector2: return origin+Vector2(i%cols,floori(float(i)/cols))*cell
-func draw_frame(rect:Rect2):
-	var st=StyleBoxFlat.new()
-	st.bg_color=Color("a76937")
-	st.set_corner_radius_all(20)
-	st.set_border_width_all(5)
-	st.border_color=Color("eac187")
-	st.shadow_color=Color(0,0,0,0.55)
-	st.shadow_size=12
-	st.shadow_offset=Vector2(0,8)
-	draw_style_box(st,rect)
-	var inner=StyleBoxFlat.new()
-	inner.bg_color=Color("744528")
-	inner.set_corner_radius_all(11)
-	inner.set_border_width_all(2)
-	inner.border_color=Color("f2d3a1")
-	draw_style_box(inner,rect.grow(-9))
 func _draw():
-	for y in range(0,1280,8):
-		draw_rect(Rect2(0,y,720,8),Color("506658").lerp(Color("253c35"),float(y)/1280.0))
-	if screen=="game":
-		draw_frame(Rect2(origin-Vector2(19,19),Vector2(cols,rows)*cell+Vector2(38,38)))
-		draw_texture_rect(wood_texture,Rect2(origin,Vector2(cols,rows)*cell),false)
-		if preview_on: draw_texture_rect(tex,Rect2(origin,Vector2(cols,rows)*cell),false,Color(1,1,1,0.16))
-		draw_frame(Rect2(24,756,672,368))
-		draw_texture_rect(wood_texture,Rect2(38,770,644,340),false,Color(0.8,0.75,0.68))
-		for i in range(paths.size()):
-			var p=PackedVector2Array()
-			for v in paths[i]: p.append(v+target(i))
-			p.append(p[0]); draw_polyline(p,Color("71563e"),1.0,true)
+	BoardSkin.paint(self,self)
+
 func _input(e):
 	if screen!="game": return
 	var press=false; var release=false; var motion=false; var pos=Vector2.ZERO
@@ -494,6 +453,10 @@ func capture_screens():
 	cols = 6
 	rows = 4
 	start(false)
+	if not has_node("GameplayHUD") or not is_instance_valid(meter):
+		push_error("Gameplay HUD did not mount")
+		get_tree().quit(13)
+		return
 	if meshes.size() != 24:
 		get_tree().quit(4)
 		return
@@ -574,38 +537,6 @@ func show_credits():
 		list.add_child(item)
 	button(w(5),show_home)
 
-func setup_tray_controls():
-	var controls=HBoxContainer.new()
-	controls.position=Vector2(40,1135)
-	controls.size=Vector2(640,90)
-	controls.add_theme_constant_override("separation",12)
-	add_child(controls)
-	for item in [["‹",func(): tray_page=maxi(0,tray_page-1); layout_tray()],[phrase(["Preview","معاينة","Prévia","Образец","Önizleme"]),func(): preview_on=not preview_on; queue_redraw()],["›",func(): tray_page+=1; layout_tray()]]:
-		var b=Button.new()
-		b.text=item[0]
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size=Vector2(100,80)
-		style_button(b,Color("24576d"))
-		controls.add_child(b)
-		b.pressed.connect(item[1])
-	tray_label=Label.new()
-	tray_label.position=Vector2(40,710)
-	tray_label.size=Vector2(640,48)
-	tray_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	tray_label.add_theme_font_size_override("font_size",24)
-	add_child(tray_label)
-	var filter_bar=HBoxContainer.new()
-	filter_bar.position=Vector2(40,665)
-	filter_bar.size=Vector2(640,44)
-	add_child(filter_bar)
-	for entry in [[phrase(["Edges","الحواف","Bordas","Края","Kenarlar"]),func(): edge_only=not edge_only; tray_page=0; layout_tray()],[phrase(["Shuffle","خلط","Misturar","Перемешать","Karıştır"]),func(): tray_ids.shuffle(); layout_tray()]]:
-		var b=Button.new()
-		b.text=entry[0]
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		style_button(b,Color("24576d"))
-		b.add_theme_font_size_override("font_size",21)
-		filter_bar.add_child(b)
-		b.pressed.connect(entry[1])
 func layout_tray():
 	var displayed=tray_ids.filter(func(id): return not edge_only or is_edge(id))
 	if displayed.is_empty() and edge_only:
