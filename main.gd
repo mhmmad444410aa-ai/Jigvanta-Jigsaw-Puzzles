@@ -701,6 +701,7 @@ func _process(delta:float):
 func play_effect(kind:String):
 	if not sound_enabled or capture_mode: return
 	var path="res://art/audio/"+kind+".ogg"
+	if not ResourceLoader.exists(path): path="res://art/audio/"+kind+".wav"
 	if not ResourceLoader.exists(path): return
 	if not is_instance_valid(audio):
 		audio=AudioStreamPlayer.new()
