@@ -1,1 +1,2 @@
-# Jigvanta-Jigsaw-Puzzles
+# Jigvanta Jigsaw Puzzles
+Initial Godot 4 prototype. Import project.godot in Godot 4 and run. Original placeholder SVG artwork, not licensed external photography. English, Arabic, Brazilian Portuguese, Russian and Turkish UI strings. Four grid sizes, curved complementary edges, drag/drop, hints and local save. No ads, daily challenges, zoom, production graphics or signed Android export yet. Runtime not verified. Do not publish this prototype as a finished app.
