@@ -10,6 +10,7 @@ var lang = "en"
 var screen = "home"
 var ui: VBoxContainer
 var board: Node2D
+var capture_mode = false
 var tex: Texture2D
 var cols = 4
 var rows = 3
@@ -28,8 +29,12 @@ func _ready():
 	lang = OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
 	show_home()
+	if "--capture" in OS.get_cmdline_user_args():
+		capture_mode = true
+		capture_screens.call_deferred()
 func w(i:int)->String: return WORDS[lang][i]
 func clear_screen():
+	drag = -1
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -56,6 +61,11 @@ func button(s:String, action:Callable):
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color("176b75")
 	style.set_corner_radius_all(18)
+	style.shadow_color = Color(0,0,0,0.25)
+	style.shadow_size = 5
+	style.shadow_offset = Vector2(0,3)
+	style.border_color = Color("4a9b9c")
+	style.set_border_width_all(2)
 	b.add_theme_stylebox_override("normal",style)
 	ui.add_child(b)
 	b.pressed.connect(action)
@@ -75,10 +85,12 @@ func show_home():
 	if FileAccess.file_exists(SAVE): button(w(1),restore)
 	button(w(2) + "  •  " + lang.to_upper(),show_languages)
 func show_languages():
+	screen = "languages"
 	clear_screen(); panel()
 	for code in WORDS:
 		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
 func show_gallery():
+	screen = "gallery"
 	clear_screen(); panel(); label("Jigvanta",48)
 	for i in range(photos.size()):
 		var b = Button.new()
@@ -88,8 +100,9 @@ func show_gallery():
 		b.pressed.connect(func(): image_index=i; difficulty())
 	button(w(5),show_home)
 func difficulty():
+	screen = "difficulty"
 	clear_screen(); panel(); label(w(3),38)
-	for dims in [Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8)]:
+	for dims in [Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(15,10),Vector2i(20,10)]:
 		button(str(dims.x*dims.y)+" "+w(7),func(): cols=dims.x; rows=dims.y; start(false))
 	button(w(5),show_home)
 func start(restoring:bool):
@@ -97,7 +110,9 @@ func start(restoring:bool):
 	tex=load(photos[image_index]); cell=600.0/cols
 	origin=Vector2(60,190)
 	paths.clear(); meshes.clear()
-	if not restoring: positions.clear(); locked.clear()
+	if not restoring:
+		positions.clear()
+		locked.clear()
 	for y in range(rows):
 		for x in range(cols):
 			var poly = piece_polygon(x,y)
@@ -116,7 +131,7 @@ func start(restoring:bool):
 	progress=label("",32)
 	var bar=HBoxContainer.new(); ui.add_child(bar)
 	for entry in [[w(5),show_home],[w(4),hint]]:
-		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(300,65); b.add_theme_font_size_override("font_size",26); bar.add_child(b); b.pressed.connect(entry[1])
+		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(295,65); b.add_theme_font_size_override("font_size",26); bar.add_child(b); b.pressed.connect(entry[1])
 	refresh(); save_game(); queue_redraw()
 func piece_polygon(x:int,y:int)->PackedVector2Array:
 	var a=PackedVector2Array()
@@ -132,7 +147,7 @@ func piece_polygon(x:int,y:int)->PackedVector2Array:
 func edge_sign(x:int,y:int,axis:int)->int: return 1 if (x*7+y*11+axis)%2==0 else -1
 func target(i:int)->Vector2: return origin+Vector2(i%cols,floori(float(i)/cols))*cell
 func _draw():
-	draw_rect(Rect2(0,0,720,1280),Color("102e3b"))
+	draw_rect(Rect2(0,0,720,1280),Color("173e49"))
 	if screen=="game":
 		draw_rect(Rect2(origin,Vector2(cols,rows)*cell),Color("ad8764"))
 		for i in range(paths.size()):
@@ -167,6 +182,7 @@ func hint():
 func refresh():
 	progress.text=w(6) if locked.count(true)==locked.size() else str(locked.count(true))+" / "+str(locked.size())+" "+w(7)
 func save_game():
+	if capture_mode: return
 	var p=[]
 	for v in positions: p.append([v.x,v.y])
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
@@ -179,3 +195,45 @@ func restore():
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
 	start(true)
+
+func capture_frame(name:String):
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image = get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		get_tree().quit(2)
+		return
+	var result = image.save_png("res://screenshots/" + name + ".png")
+	if result != OK:
+		get_tree().quit(3)
+
+func capture_screens():
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://screenshots"))
+	lang = "en"
+	seed(12345)
+	show_home()
+	await capture_frame("01-home")
+	show_gallery()
+	await capture_frame("02-gallery")
+	difficulty()
+	await capture_frame("03-difficulty")
+	cols = 6
+	rows = 4
+	start(false)
+	if meshes.size() != 24:
+		get_tree().quit(4)
+		return
+	for i in range(8):
+		hint()
+	if locked.count(true) != 8:
+		get_tree().quit(5)
+		return
+	await capture_frame("04-gameplay")
+	for i in range(16):
+		hint()
+	if locked.count(true) != 24:
+		get_tree().quit(6)
+		return
+	await capture_frame("05-completed")
+	get_tree().quit()
