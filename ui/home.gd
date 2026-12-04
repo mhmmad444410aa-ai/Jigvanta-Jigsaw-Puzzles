@@ -1,75 +1,89 @@
 extends Control
 var app: Control
+const IVORY=Color("fff5df")
+const INK=Color("243b35")
+const GOLD=Color("d8aa66")
+
 func configure(owner_app: Control):
 	app=owner_app
-	var root=self
-	var hero=TextureRect.new()
-	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	hero.texture=load(app.scenic_photos[0])
-	hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(hero)
-	hero.size=Vector2(720,380)
-	var shade=ColorRect.new()
-	shade.color=Color(0.03,0.07,0.15,0.48)
-	shade.size=hero.size
-	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
-	var emblem=TextureRect.new()
-	emblem.texture=preload("res://art/ui/emblem.svg")
-	emblem.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	emblem.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	emblem.position=Vector2(305,5)
-	emblem.size=Vector2(110,110)
-	emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	root.add_child(emblem)
-	var brand=app.place_label(root,"JIGVANTA",Rect2(28,110,664,84),70,Color("ffe2a0"))
-	brand.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	brand.add_theme_color_override("font_outline_color",Color("17233b"))
-	brand.add_theme_constant_override("outline_size",8)
-	var sub=app.place_label(root,"J I G S A W   P U Z Z L E S",Rect2(20,198,680,44),24,Color.WHITE)
-	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	app.place_button(root,"⚙",Rect2(620,18,74,70),app.show_languages,Color("24576d"))
-	app.place_button(root,app.phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(135,259,450,90),app.daily_puzzle,Color("23864d"))
-	var h=app.place_label(root,app.phrase(["Choose your collection","اختر مجموعتك","Escolha sua coleção","Выберите коллекцию","Koleksiyonunu seç"]),Rect2(28,382,664,56),32,Color("fff1d5"))
-	h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	mode_card(root,Rect2(24,440,672,230),app.family_photos[0],app.phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+app.w(7),"kids",Color("655197"))
-	mode_card(root,Rect2(24,686,328,324),app.family_photos[1],app.phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+app.w(7),"family",Color("9b573d"))
-	mode_card(root,Rect2(368,686,328,324),app.scenic_photos[mini(1,app.scenic_photos.size()-1)],app.phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+app.w(7),"classic",Color("31567b"))
-	var resume=app.place_button(root,app.w(1),Rect2(26,1040,326,92),app.restore,Color("24576d"))
+	var backdrop=ColorRect.new()
+	backdrop.color=Color("eee5d3")
+	backdrop.size=Vector2(720,1280)
+	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	var header=surface(self,Rect2(0,0,720,146),Color("243b35"),0)
+	image_at(header,"res://art/ui/emblem.svg",Rect2(22,20,104,104),false)
+	var brand=app.place_label(header,"Jigvanta",Rect2(140,19,435,76),58,IVORY)
+	brand.add_theme_color_override("font_shadow_color",Color("152923"))
+	brand.add_theme_constant_override("shadow_offset_y",3)
+	app.place_label(header,"JIGSAW PUZZLES",Rect2(143,91,414,32),20,Color("e3c69d"))
+	app.place_button(header,"⚙",Rect2(610,39,78,72),app.show_languages,Color("24576d"))
+	var hero=surface(self,Rect2(24,164,672,378),Color("243b35"),26)
+	image_at(hero,app.scenic_photos[0],Rect2(8,8,656,238),true)
+	var title=app.place_label(hero,app.phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(24,252,380,58),36,IVORY)
+	var detail=app.place_label(hero,"24 "+app.w(7),Rect2(26,312,300,40),24,Color("e3c69d"))
+	var play=app.place_button(hero,app.w(0),Rect2(422,268,226,82),app.daily_puzzle,Color("23864d"))
+	play.add_theme_font_size_override("font_size",32)
+	var heading=app.place_label(self,app.phrase(["Choose your collection","اختر مجموعتك","Escolha sua coleção","Выберите коллекцию","Koleksiyonunu seç"]),Rect2(27,552,666,62),32,INK)
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mode_card(Rect2(24,620,328,268),app.family_photos[0],app.phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+app.w(7),"kids")
+	mode_card(Rect2(368,620,328,268),app.family_photos[1],app.phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+app.w(7),"family")
+	mode_card(Rect2(24,904,672,202),app.scenic_photos[mini(1,app.scenic_photos.size()-1)],app.phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+app.w(7),"classic")
+	var resume=app.place_button(self,app.w(1),Rect2(24,1124,672,82),app.restore,Color("24576d"))
 	resume.disabled=not FileAccess.file_exists(app.SAVE)
-	app.place_button(root,app.phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(368,1040,326,92),app.show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
-func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
-	var card=Panel.new()
-	card.position=rect.position
-	card.size=rect.size
-	card.clip_contents=true
+	var credits=Button.new()
+	credits.text=app.phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"])
+	credits.flat=true
+	credits.position=Vector2(180,1215)
+	credits.size=Vector2(360,48)
+	credits.add_theme_color_override("font_color",INK)
+	credits.add_theme_color_override("font_hover_color",INK)
+	credits.add_theme_font_size_override("font_size",20)
+	add_child(credits)
+	credits.pressed.connect(app.show_credits)
+
+func surface(parent:Control,rect:Rect2,color:Color,radius:int)->Panel:
+	var p=Panel.new()
+	p.position=rect.position
+	p.size=rect.size
+	p.clip_contents=true
 	var st=StyleBoxFlat.new()
-	st.bg_color=accent
-	st.set_corner_radius_all(24)
-	st.set_border_width_all(3)
-	st.border_color=Color("efc97c")
-	st.shadow_color=Color(0,0,0,0.35)
-	st.shadow_size=8
-	card.add_theme_stylebox_override("panel",st)
-	parent.add_child(card)
+	st.bg_color=color
+	st.set_corner_radius_all(radius)
+	if radius>0:
+		st.set_border_width_all(2)
+		st.border_color=GOLD
+		st.shadow_color=Color(0.16,0.12,0.06,0.25)
+		st.shadow_size=8
+		st.shadow_offset=Vector2(0,5)
+	p.add_theme_stylebox_override("panel",st)
+	parent.add_child(p)
+	return p
+
+func image_at(parent:Control,path:String,rect:Rect2,cover:bool):
 	var pic=TextureRect.new()
 	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED if cover else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture=load(path)
 	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	card.add_child(pic)
-	pic.position=Vector2(8,8)
-	pic.size=Vector2(rect.size.x-16,rect.size.y-104)
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var title_label=app.place_label(card,title,Rect2(8,rect.size.y-100,rect.size.x-16,53),34,Color("fff5df"))
-	title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var details=app.place_label(card,subtitle,Rect2(8,rect.size.y-48,rect.size.x-16,38),24,Color("f5dfbc"))
-	details.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(pic)
+	pic.position=rect.position
+	pic.size=rect.size
+
+func mode_card(rect:Rect2,path:String,title:String,subtitle:String,mode:String):
+	var card=surface(self,rect,Color("fffcf2"),22)
+	var wide=rect.size.x>400
+	var iw=rect.size.x*0.52 if wide else rect.size.x-16
+	var ih=rect.size.y-16 if wide else 164.0
+	image_at(card,path,Rect2(8,8,iw,ih),true)
+	var x=iw+24 if wide else 16.0
+	var y=48.0 if wide else 173.0
+	var tw=rect.size.x-x-20
+	app.place_label(card,title,Rect2(x,y,tw,52),34,INK)
+	app.place_label(card,subtitle,Rect2(x,y+52,tw,38),24,Color("76603f"))
 	var hit=Button.new()
 	hit.flat=true
 	hit.position=Vector2.ZERO
 	hit.size=rect.size
 	card.add_child(hit)
 	hit.pressed.connect(func(): app.open_mode(mode))
-
