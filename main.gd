@@ -293,25 +293,43 @@ func start(restoring:bool):
 			for p in poly: uv.append((p+Vector2(x,y)*cell)/Vector2(cols*cell,rows*cell)*tex.get_size())
 			var node=Polygon2D.new(); node.polygon=poly; node.uv=uv; node.texture=tex
 			node.antialiased=true
+			var depth_px:float=clampf(cell*0.035,1.5,5.0)
 			var shadow=Polygon2D.new()
 			shadow.polygon=poly
-			shadow.color=Color(0.09,0.045,0.02,0.55)
+			shadow.antialiased=true
+			shadow.color=Color(0.12,0.08,0.045,0.32)
 			shadow.position=Vector2(3,6)
 			shadow.show_behind_parent=true
 			shadow.name="PieceShadow"
+			var ambient=Polygon2D.new()
+			ambient.polygon=poly
+			ambient.antialiased=true
+			ambient.color=Color(0.08,0.05,0.03,0.14)
+			ambient.position=Vector2(2,3)
+			ambient.show_behind_parent=true
+			shadow.add_child(ambient)
 			node.add_child(shadow)
+			var depth=Polygon2D.new()
+			depth.name="PieceDepth"
+			depth.polygon=poly
+			depth.antialiased=true
+			depth.color=Color("8b6544")
+			depth.position=Vector2(0,depth_px)
+			depth.show_behind_parent=true
+			node.add_child(depth)
 			add_child(node); meshes.append(node)
 			if not restoring:
 				positions.append(Vector2.ZERO)
 				locked.append(false)
 			node.position=Vector2(positions[y*cols+x][0],positions[y*cols+x][1]) if restoring else positions[y*cols+x]
 			positions[y*cols+x]=node.position
-			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=1.25; line.antialiased=true; line.default_color=Color(0.12,0.09,0.07,0.78); node.add_child(line)
-			var bevel=Line2D.new(); bevel.points=poly; bevel.closed=true; bevel.width=1.0; bevel.antialiased=true; bevel.position=Vector2(0,-0.7); bevel.default_color=Color(1,0.92,0.75,0.48); node.add_child(bevel)
+			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=clampf(cell*0.012,0.65,1.6); line.antialiased=true; line.default_color=Color(0.18,0.12,0.08,0.66); node.add_child(line)
+			var bevel=Line2D.new(); bevel.points=poly; bevel.closed=true; bevel.width=clampf(cell*0.009,0.55,1.2); bevel.antialiased=true; bevel.position=Vector2(0,-0.7); bevel.default_color=Color(1,0.97,0.87,0.62); node.add_child(bevel)
 			if not locked[y*cols+x]: tray_ids.append(y*cols+x)
 			else:
 				node.position=target(y*cols+x)
 				shadow.hide()
+				depth.hide()
 	if not restoring: tray_ids.shuffle()
 	var hud=preload("res://ui/gameplay.tscn").instantiate()
 	add_child(hud)
@@ -370,12 +388,13 @@ func _input(e):
 		for node in children:
 			var i=meshes.find(node)
 			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(pos-node.position,paths[i]):
-				drag=i; offset=pos-node.position; node.z_index=10; node.get_node("PieceShadow").position=Vector2(7,10); break
+				drag=i; offset=pos-node.position; node.z_index=10; node.get_node("PieceShadow").position=Vector2(7,11); node.get_node("PieceShadow").color.a=0.43; break
 	if motion and drag>=0: meshes[drag].position=pos-offset
 	if release and drag>=0:
 		var i=drag; drag=-1
 		meshes[i].z_index=0
 		meshes[i].get_node("PieceShadow").position=Vector2(3,6)
+		meshes[i].get_node("PieceShadow").color.a=0.32
 		if meshes[i].position.distance_to(target(i))<cell*0.35: lock_piece(i)
 		else: layout_tray()
 		positions[i]=meshes[i].position; save_game(); refresh()
@@ -383,6 +402,8 @@ func lock_piece(i:int):
 	locked[i]=true; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
+	var depth=meshes[i].get_node_or_null("PieceDepth")
+	if depth: depth.hide()
 	if not capture_mode:
 		play_effect("snap")
 		var piece=meshes[i]
@@ -554,7 +575,14 @@ func layout_tray():
 		meshes[id].visible=visible_now
 		if visible_now:
 			var slot=i-tray_page*tray_size
-			meshes[id].position=Vector2(55+(slot%across)*cell*1.48,790+floori(float(slot)/across)*cell*1.48)
+			var count_on_page:int=mini(tray_size,displayed.size()-tray_page*tray_size)
+			var visible_rows:int=ceili(float(count_on_page)/across)
+			var row_index:int=floori(float(slot)/across)
+			var row_count:int=mini(across,count_on_page-row_index*across)
+			var pitch:float=cell*1.48
+			var row_width:float=cell+float(row_count-1)*pitch
+			var total_height:float=cell+float(visible_rows-1)*pitch
+			meshes[id].position=Vector2((720.0-row_width)*0.5+float(slot%across)*pitch,940.0-total_height*0.5+float(row_index)*pitch)
 			positions[id]=meshes[id].position
 	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)+"  •  "+str(displayed.size())+" "+w(7)
 

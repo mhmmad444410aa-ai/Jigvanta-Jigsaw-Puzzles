@@ -11,6 +11,9 @@ signal shuffle_requested
 @onready var tray_label: Label = $TrayLabel
 func configure(app: Control):
 	progress.text="0 / "+str(app.cols*app.rows)+" "+app.w(7)
+	progress.add_theme_color_override("font_color",Color("fff5df"))
+	elapsed.add_theme_color_override("font_color",Color("e8c795"))
+	tray_label.add_theme_color_override("font_color",Color("243b35"))
 	meter.max_value=app.cols*app.rows
 	var actions = [
 		[$Header/Home,app.w(5),home_requested,Color("24576d")],
@@ -23,17 +26,23 @@ func configure(app: Control):
 		var b: Button=entry[0]
 		b.text=entry[1]
 		app.style_button(b,entry[3])
+		b.add_theme_font_size_override("font_size",26)
 		var event: Signal=entry[2]
 		b.pressed.connect(event.emit)
 	for b in [$Footer/Previous,$Footer/Next]:
 		app.style_button(b,Color("24576d"))
+		b.add_theme_font_size_override("font_size",42)
 	$Footer/Previous.pressed.connect(func(): page_requested.emit(-1))
 	$Footer/Next.pressed.connect(func(): page_requested.emit(1))
 	var fill=StyleBoxFlat.new()
 	fill.bg_color=Color("e7b758")
+	fill.set_border_width_all(1)
+	fill.border_color=Color("f7d9a0")
 	fill.set_corner_radius_all(11)
 	meter.add_theme_stylebox_override("fill",fill)
 	var track=StyleBoxFlat.new()
-	track.bg_color=Color("203c35")
+	track.bg_color=Color("102821")
+	track.set_border_width_all(1)
+	track.border_color=Color("668276")
 	track.set_corner_radius_all(11)
 	meter.add_theme_stylebox_override("background",track)
