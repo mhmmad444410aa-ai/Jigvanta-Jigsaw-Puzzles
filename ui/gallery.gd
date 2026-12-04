@@ -1,65 +1,99 @@
 extends Control
 var app: Control
+const INK=Color("243b35")
+const IVORY=Color("fffcf2")
+const GOLD=Color("d8aa66")
+
 func configure(owner_app: Control):
 	app=owner_app
-	var root=self
-	app.populate_header(root,app.phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),app.show_home)
-	var surface=app.light_surface(root,Rect2(20,120,680,1130))
-	var intro=app.place_label(surface,app.phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("fff4dc"))
+	var bg=ColorRect.new()
+	bg.color=Color("eee5d3")
+	bg.size=Vector2(720,1280)
+	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var header=Panel.new()
+	header.size=Vector2(720,116)
+	header.add_theme_stylebox_override("panel",surface(INK,0))
+	add_child(header)
+	app.populate_header(self,app.phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),app.show_home)
+	var intro=app.place_label(self,app.phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,124,672,62),32,INK)
 	intro.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var scroll=ScrollContainer.new()
-	scroll.position=Vector2(20,175)
-	scroll.size=Vector2(640,925)
 	var filters=HBoxContainer.new()
-	filters.position=Vector2(20,80)
-	filters.size=Vector2(640,75)
-	filters.add_theme_constant_override("separation",8)
-	surface.add_child(filters)
+	filters.position=Vector2(24,192)
+	filters.size=Vector2(672,76)
+	filters.add_theme_constant_override("separation",12)
+	add_child(filters)
 	for key in ["all","art","photo"]:
 		if app.kids_mode and key=="photo": continue
 		if app.play_mode=="classic" and key=="art": continue
-		var fb=Button.new()
-		fb.text={"all":app.phrase(["All","الكل","Todos","Все","Tümü"]),"art":app.phrase(["Art","رسومات","Arte","Рисунки","Çizim"]),"photo":app.phrase(["Photos","صور","Fotos","Фото","Fotoğraf"])}[key]
-		fb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		app.style_button(fb,Color("23864d") if app.collection_filter==key else Color("24576d"))
-		fb.add_theme_font_size_override("font_size",24)
-		filters.add_child(fb)
-		fb.pressed.connect(func(): app.collection_filter=key; app.show_gallery())
+		var b=Button.new()
+		b.text={"all":app.phrase(["All","الكل","Todos","Все","Tümü"]),"art":app.phrase(["Family","العائلة","Família","Семья","Aile"]),"photo":app.phrase(["Scenery","المناظر","Paisagens","Пейзажи","Manzaralar"])}[key]
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		app.style_button(b,Color("23864d") if app.collection_filter==key else Color("24576d"))
+		b.add_theme_font_size_override("font_size",27)
+		filters.add_child(b)
+		b.pressed.connect(func(): app.collection_filter=key; app.show_gallery())
+	var scroll=ScrollContainer.new()
+	scroll.position=Vector2(22,286)
+	scroll.size=Vector2(676,966)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	surface.add_child(scroll)
-	var grid=GridContainer.new()
-	grid.columns=2
-	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",18)
-	scroll.add_child(grid)
+	add_child(scroll)
+	var stack=VBoxContainer.new()
+	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("separation",18)
+	scroll.add_child(stack)
 	for i in range(app.photos.size()):
-		var is_art=app.family_photos.has(app.photos[i])
-		if app.collection_filter=="art" and not is_art: continue
-		if app.collection_filter=="photo" and is_art: continue
+		var path:String=app.photos[i]
+		var family:bool=app.family_photos.has(path)
+		if app.collection_filter=="art" and not family: continue
+		if app.collection_filter=="photo" and family: continue
 		var tile=Panel.new()
 		tile.clip_contents=true
-		tile.custom_minimum_size=Vector2(300,265)
-		var st=StyleBoxFlat.new()
-		st.bg_color=Color("233e61")
-		st.set_border_width_all(3)
-		st.border_color=Color("d9b16b")
-		st.set_corner_radius_all(18)
-		tile.add_theme_stylebox_override("panel",st)
-		grid.add_child(tile)
+		tile.custom_minimum_size=Vector2(638,389)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel",surface(IVORY,22))
+		stack.add_child(tile)
 		var b=TextureButton.new()
-		b.texture_normal=load(app.photos[i])
+		b.texture_normal=load(path)
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
-		b.position=Vector2(8,8)
-		b.size=Vector2(284,205)
+		b.position=Vector2(10,10)
+		b.size=Vector2(618,286)
 		tile.add_child(b)
 		b.pressed.connect(func(): app.image_index=i; app.difficulty())
-		var category=app.phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
-		if is_art:
-			var art_names={"balloons":app.phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":app.phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":app.phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":app.phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":app.phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":app.phrase(["Village","قرية","Vila","Деревня","Köy"])}
-			category=art_names.get(app.photos[i].get_file().get_basename().replace("_3d","").replace("family_",""),app.phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
-		elif i-(app.family_photos.size() if app.play_mode=="family" else 0)<app.photo_credits.size() and str(app.photo_credits[i-(app.family_photos.size() if app.play_mode=="family" else 0)].get("category",""))=="flowers":
-			category=app.phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
-		var text=app.place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("fff2d8"))
-		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var category:String=category_for(path)
+		app.place_label(tile,category,Rect2(22,300,470,47),34,INK)
+		var details:String=app.phrase(["Puzzle","لغز","Puzzle","Пазл","Yapboz"])+"  "+str(i+1)
+		app.place_label(tile,details,Rect2(22,346,470,34),22,Color("76603f"))
+		var choose=app.place_button(tile,"›",Rect2(534,311,82,64),func(): app.image_index=i; app.difficulty(),Color("23864d"))
+		choose.add_theme_font_size_override("font_size",42)
+
+func category_for(path:String)->String:
+	var id:String=path.get_file().get_basename()
+	var key:String=id.replace("family_","")
+	for entry in app.photo_credits:
+		if str(entry.get("id",""))==id:
+			key=str(entry.get("category","nature"))
+			break
+	var names={
+		"nature":["Nature","الطبيعة","Natureza","Природа","Doğa"],
+		"flowers":["Flowers","الزهور","Flores","Цветы","Çiçekler"],
+		"balloons":["Balloons","مناطيد","Balões","Шары","Balonlar"],
+		"garden":["Garden","حدائق","Jardim","Сад","Bahçe"],
+		"space":["Space","الفضاء","Espaço","Космос","Uzay"],
+		"train":["Train","قطار","Trem","Поезд","Tren"],
+		"fruit":["Fruit","فواكه","Frutas","Фрукты","Meyve"],
+		"village":["Village","قرية","Vila","Деревня","Köy"]
+	}
+	return app.phrase(names.get(key,names["nature"]))
+
+func surface(color:Color,radius:int)->StyleBoxFlat:
+	var st=StyleBoxFlat.new()
+	st.bg_color=color
+	st.set_corner_radius_all(radius)
+	if radius>0:
+		st.set_border_width_all(2)
+		st.border_color=GOLD
+		st.shadow_size=5
+		st.shadow_color=Color(0.2,0.15,0.08,0.18)
+	return st

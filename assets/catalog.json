@@ -70,5 +70,29 @@
     "file": "File:Houses-in-Burano.jpg",
     "category": "village",
     "reviewed": true
+  },
+  {
+    "id": "yosemite_valley",
+    "file": "File:Yosemite Valley, View from Glacier Point, Yosemite National Park.jpg",
+    "category": "nature",
+    "reviewed": true
+  },
+  {
+    "id": "kew_flower_bed",
+    "file": "File:A Flower Bed in Kew Gardens - London.jpg",
+    "category": "flowers",
+    "reviewed": true
+  },
+  {
+    "id": "blue_marble",
+    "file": "File:Blue Marble 2002.jpg",
+    "category": "space",
+    "reviewed": true
+  },
+  {
+    "id": "mediterranean_garden",
+    "file": "File:Kew Gardens Mediterranean Garden 04.jpg",
+    "category": "garden",
+    "reviewed": true
   }
 ]

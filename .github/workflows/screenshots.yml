@@ -29,6 +29,9 @@ jobs:
           python3 tools/import_casual.py
       - name: Import licensed wood and interface typeface
         run: python3 tools/import_finish.py
+      - name: Validate expanded photo catalog
+        run: |
+          python3 -c 'import json,pathlib; p=pathlib.Path("art/photos"); c=json.loads((p/"credits.json").read_text()); assert len(c)==16; assert all((p/(x["id"]+".jpg")).stat().st_size>0 for x in c)'
       - name: Validate six replacement assets
         run: |
           for f in balloons garden space train fruit village; do test -s art/photos/family_${f}.jpg; done
@@ -45,6 +48,7 @@ jobs:
           name: Jigvanta-real-screenshots
           path: |
             screenshots/*.png
+            art/photos/credits.json
             art/casual/credits.json
             art/casual/*.png
           if-no-files-found: error

@@ -17,7 +17,7 @@ records=[]
 for item in catalog:
     if not item.get('reviewed'): continue
     if not re.fullmatch(r'[a-z0-9_-]+',item['id']): raise ValueError('Invalid id')
-    query=urllib.parse.urlencode({'action':'query','titles':item['file'],'prop':'imageinfo','iiprop':'url|extmetadata|mime','iiurlwidth':1600,'format':'json'})
+    query=urllib.parse.urlencode({'action':'query','titles':item['file'],'prop':'imageinfo','iiprop':'url|extmetadata|mime','iiurlwidth':1920,'format':'json'})
     pages=json.loads(get('https://commons.wikimedia.org/w/api.php?'+query))['query']['pages']
     info=next(iter(pages.values()))['imageinfo'][0]
     meta=info['extmetadata']
@@ -25,7 +25,13 @@ for item in catalog:
     if license_name not in ('CC0','CC0 1.0','Public domain','CC BY 4.0','CC BY 3.0'): raise ValueError('Unsupported license: '+license_name)
     if info['mime']!='image/jpeg': raise ValueError('JPEG required')
     source=info.get('thumburl',info['url'])
-    data=get(source)
+    try:
+        data=get(source)
+    except Exception:
+        # Commons may restrict uncommon thumbnail sizes; retry the original proven size.
+        query=urllib.parse.urlencode({'action':'query','titles':item['file'],'prop':'imageinfo','iiprop':'url|extmetadata|mime','iiurlwidth':1600,'format':'json'})
+        fallback=next(iter(json.loads(get('https://commons.wikimedia.org/w/api.php?'+query))['query']['pages'].values()))['imageinfo'][0]
+        data=get(fallback.get('thumburl',fallback['url']))
     if not data.startswith(b'\xff\xd8'): raise ValueError('Invalid JPEG')
     path=out/(item['id']+'.jpg')
     path.write_bytes(data)
