@@ -7,6 +7,8 @@ const WORDS = {
 "ru":["Играть","Продолжить","Язык","Выберите сложность","Подсказка","Главная","Готово!","Детали"],
 "tr":["Oyna","Devam et","Dil","Zorluk seç","İpucu","Ana sayfa","Tamamlandı!","Parça"]}
 var ui_skin: Theme
+var adventure_button: Texture2D
+var adventure_panel: Texture2D
 var wood_texture: Texture2D
 var lang = "en"
 var screen = "home"
@@ -108,6 +110,8 @@ func label(s:String, sz:int):
 	return l
 func install_skin():
 	ui_skin=Theme.new()
+	if ResourceLoader.exists("res://art/adventure/button.png"): adventure_button=load("res://art/adventure/button.png")
+	if ResourceLoader.exists("res://art/adventure/panel.png"): adventure_panel=load("res://art/adventure/panel.png")
 	var font_path="res://art/external_ui/interface.ttf"
 	if ResourceLoader.exists(font_path): ui_skin.default_font=load(font_path)
 	ui_skin.default_font_size=26
@@ -136,7 +140,7 @@ func style_button(b:Button, accent:Color):
 		st.shadow_size=6 if state!="pressed" else 0
 		st.shadow_offset=Vector2(0,5)
 		b.add_theme_stylebox_override(state,st)
-		var file="res://art/external_ui/"+("yellow" if primary else "blue")+".png"
+		var file="res://art/adventure/button.png"
 		if ResourceLoader.exists(file) and state!="disabled":
 			var skin=StyleBoxTexture.new()
 			skin.texture=load(file)
@@ -144,7 +148,7 @@ func style_button(b:Button, accent:Color):
 			for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 				skin.set_texture_margin(side,margin)
 				skin.set_content_margin(side,10)
-			skin.modulate_color=Color(0.82,0.82,0.82) if state=="pressed" else Color.WHITE
+			skin.modulate_color=Color(0.76,0.76,0.76) if state=="pressed" else (Color(1.0,0.91,0.70) if primary else Color.WHITE)
 			b.add_theme_stylebox_override(state,skin)
 func button(s:String, action:Callable):
 	var b = Button.new()
@@ -238,12 +242,12 @@ func show_home():
 	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(135,259,450,90),daily_puzzle,Color("23864d"))
 	var h=place_label(root,phrase(["Choose your collection","اختر مجموعتك","Escolha sua coleção","Выберите коллекцию","Koleksiyonunu seç"]),Rect2(28,410,664,56),32,Color("fff1d5"))
 	h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	mode_card(root,Rect2(26,480,668,214),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("655197"))
-	mode_card(root,Rect2(26,708,668,214),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("9b573d"))
-	mode_card(root,Rect2(26,936,668,214),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("31567b"))
-	var resume=place_button(root,w(1),Rect2(26,1170,326,80),restore,Color("24576d"))
+	mode_card(root,Rect2(24,465,216,540),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("655197"))
+	mode_card(root,Rect2(252,465,216,540),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("9b573d"))
+	mode_card(root,Rect2(480,465,216,540),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("31567b"))
+	var resume=place_button(root,w(1),Rect2(26,1050,326,92),restore,Color("24576d"))
 	resume.disabled=not FileAccess.file_exists(SAVE)
-	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(368,1170,326,80),show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
+	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(368,1050,326,92),show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
 func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
 	var card=Panel.new()
 	card.position=rect.position
@@ -265,14 +269,16 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(pic)
 	pic.position=Vector2(8,8)
-	pic.size=Vector2(300,198)
-	place_label(card,title,Rect2(320,32,272,66),40,Color("fff5df"))
-	place_label(card,subtitle,Rect2(322,110,270,42),24,Color("f5dfbc"))
-	place_button(card,"›",Rect2(585,68,66,76),func(): open_mode(mode),Color("23864d"))
+	pic.size=Vector2(rect.size.x-16,rect.size.y-160)
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var title_label=place_label(card,title,Rect2(8,rect.size.y-145,rect.size.x-16,58),29,Color("fff5df"))
+	title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var details=place_label(card,subtitle,Rect2(8,rect.size.y-91,rect.size.x-16,40),21,Color("f5dfbc"))
+	details.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var hit=Button.new()
 	hit.flat=true
 	hit.position=Vector2.ZERO
-	hit.size=Vector2(575,214)
+	hit.size=rect.size
 	card.add_child(hit)
 	hit.pressed.connect(func(): open_mode(mode))
 func open_mode(mode:String):
@@ -310,6 +316,11 @@ func light_surface(parent:Control,rect:Rect2):
 	st.shadow_color=Color(0,0,0,0.24)
 	st.shadow_size=12
 	p.add_theme_stylebox_override("panel",st)
+	if adventure_panel != null:
+		var skin=StyleBoxTexture.new()
+		skin.texture=adventure_panel
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_texture_margin(side,minf(22.0,minf(adventure_panel.get_width(),adventure_panel.get_height())/3.0))
+		p.add_theme_stylebox_override("panel",skin)
 	parent.add_child(p)
 	return p
 func gallery_root(title:String,back:Callable):
@@ -392,11 +403,11 @@ func difficulty():
 	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	preview.texture=load(photos[image_index])
 	preview.position=Vector2(20,20)
-	preview.size=Vector2(640,355)
+	preview.size=Vector2(640,440)
 	preview.clip_contents=true
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	surface.add_child(preview)
-	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
+	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,465,640,60),32,Color("193b46"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var choices=[Vector2i(3,2),Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
 	if kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(3,3),Vector2i(4,3)]
@@ -404,7 +415,7 @@ func difficulty():
 	else: choices=[Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
 	for i in range(choices.size()):
 		var dims=choices[i]
-		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,470+floori(float(i)/2)*160,315,136),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
+		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,545+floori(float(i)/2)*190,315,165),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
 		b.add_theme_font_size_override("font_size",32)
 	var footer=place_label(surface,phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(20,975,640,80),26,Color("49616a"))
 	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -617,6 +628,10 @@ func capture_frame(name:String):
 		get_tree().quit(3)
 
 func capture_screens():
+	if adventure_button == null or adventure_panel == null:
+		push_error("Required adventure UI textures missing")
+		get_tree().quit(12)
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://screenshots"))
 	lang = "en"
 	seed(12345)
