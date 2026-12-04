@@ -11,6 +11,8 @@ var screen = "home"
 var ui: VBoxContainer
 var board: Node2D
 var capture_mode = false
+var photo_credits: Array = []
+var credits_open = false
 var tex: Texture2D
 var cols = 4
 var rows = 3
@@ -26,12 +28,25 @@ var progress: Label
 var image_index = 0
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
+	load_photo_catalog()
 	lang = OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
 	show_home()
 	if "--capture" in OS.get_cmdline_user_args():
 		capture_mode = true
 		capture_screens.call_deferred()
+func load_photo_catalog():
+	var file = FileAccess.open("res://art/photos/credits.json",FileAccess.READ)
+	if not file: return
+	var data = JSON.parse_string(file.get_as_text())
+	if not data is Array: return
+	var imported = []
+	for entry in data:
+		var path = "res://art/photos/" + str(entry.get("id","")) + ".jpg"
+		if ResourceLoader.exists(path):
+			imported.append(path)
+			photo_credits.append(entry)
+	if not imported.is_empty(): photos = imported
 func w(i:int)->String: return WORDS[lang][i]
 func clear_screen():
 	drag = -1
@@ -84,6 +99,7 @@ func show_home():
 	button(w(0),show_gallery)
 	if FileAccess.file_exists(SAVE): button(w(1),restore)
 	button(w(2) + "  •  " + lang.to_upper(),show_languages)
+	if not photo_credits.is_empty(): button({"en":"Photo credits","ar":"حقوق الصور","pt":"Créditos","ru":"Авторы фото","tr":"Fotoğraf kaynakları"}[lang],show_credits)
 func show_languages():
 	screen = "languages"
 	clear_screen(); panel()
@@ -92,11 +108,21 @@ func show_languages():
 func show_gallery():
 	screen = "gallery"
 	clear_screen(); panel(); label("Jigvanta",48)
+	var scroll = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(630,930)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ui.add_child(scroll)
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",12)
+	scroll.add_child(grid)
 	for i in range(photos.size()):
 		var b = Button.new()
 		b.icon = load(photos[i]); b.expand_icon = true
-		b.custom_minimum_size = Vector2(0,280)
-		ui.add_child(b)
+		b.custom_minimum_size = Vector2(300,205)
+		grid.add_child(b)
 		b.pressed.connect(func(): image_index=i; difficulty())
 	button(w(5),show_home)
 func difficulty():
@@ -237,3 +263,23 @@ func capture_screens():
 		return
 	await capture_frame("05-completed")
 	get_tree().quit()
+
+func show_credits():
+	screen = "credits"
+	clear_screen()
+	panel()
+	label({"en":"Photo credits","ar":"حقوق الصور","pt":"Créditos","ru":"Авторы фото","tr":"Fotoğraf kaynakları"}[lang],38)
+	var scroll = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(630,900)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ui.add_child(scroll)
+	var list = VBoxContainer.new()
+	list.custom_minimum_size.x = 600
+	scroll.add_child(list)
+	for entry in photo_credits:
+		var item = Label.new()
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item.text = str(entry.get("file","")) + "\n" + str(entry.get("author","")) + "\n" + str(entry.get("license","")) + "\n" + str(entry.get("license_url","")) + "\n" + str(entry.get("source","")) + "\n"
+		item.add_theme_font_size_override("font_size",20)
+		list.add_child(item)
+	button(w(5),show_home)
