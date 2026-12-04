@@ -23,6 +23,8 @@ jobs:
         run: python3 tools/import_photos.py
       - name: Import CC0 interface sounds
         run: python3 tools/import_audio.py
+      - name: Import external UI assets
+        run: python3 tools/import_ui.py
       - name: Import project
         run: godot --headless --editor --import --path . --quit
       - name: Capture actual running game
