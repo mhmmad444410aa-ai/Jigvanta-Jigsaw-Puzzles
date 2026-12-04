@@ -30,6 +30,11 @@ var tray_label: Label
 var preview_on = true
 var meter: ProgressBar
 var active_touch = -1
+var elapsed_label: Label
+var elapsed_seconds=0.0
+var edge_only=false
+var hints_used=0
+var snap_fx: Node2D
 var offset = Vector2.ZERO
 var progress: Label
 var image_index = 0
@@ -303,11 +308,14 @@ func difficulty():
 func start(restoring:bool):
 	screen="game"; clear_screen()
 	victory_shown=false
+	elapsed_seconds=0.0
+	hints_used=0
+	edge_only=false
 	tray_page=0
 	preview_on=true
 	tray_ids.clear()
-	tex=load(photos[image_index]); cell=minf(600.0/cols,450.0/rows)
-	origin=Vector2(60,220)
+	tex=load(photos[image_index]); cell=minf(600.0/cols,420.0/rows)
+	origin=Vector2((720-cols*cell)/2.0,220+(420-rows*cell)/2.0)
 	paths.clear(); meshes.clear()
 	if not restoring:
 		positions.clear()
@@ -335,18 +343,38 @@ func start(restoring:bool):
 			positions[y*cols+x]=node.position
 			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=1.7; line.antialiased=true; line.default_color=Color(0.12,0.09,0.07,0.75); node.add_child(line)
 			if not locked[y*cols+x]: tray_ids.append(y*cols+x)
-			else: node.position=target(y*cols+x)
+			else:
+				node.position=target(y*cols+x)
+				shadow.hide()
 	if not restoring: tray_ids.shuffle()
-	panel(); ui.position=Vector2(45,20); ui.size=Vector2(630,150)
-	progress=label("",32)
+	panel(); ui.position=Vector2(40,18); ui.size=Vector2(640,180)
+	ui.add_theme_constant_override("separation",8)
+	var header=HBoxContainer.new()
+	ui.add_child(header)
+	progress=Label.new()
+	progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	progress.add_theme_font_size_override("font_size",30)
+	header.add_child(progress)
+	elapsed_label=Label.new()
+	elapsed_label.add_theme_font_size_override("font_size",28)
+	header.add_child(elapsed_label)
+	elapsed_label.text="00:00"
 	meter=ProgressBar.new()
 	meter.max_value=cols*rows
 	meter.show_percentage=false
-	meter.custom_minimum_size=Vector2(0,14)
+	meter.custom_minimum_size=Vector2(0,18)
+	var fill=StyleBoxFlat.new()
+	fill.bg_color=Color("5ecba1")
+	fill.set_corner_radius_all(9)
+	meter.add_theme_stylebox_override("fill",fill)
+	var track=StyleBoxFlat.new()
+	track.bg_color=Color("29485c")
+	track.set_corner_radius_all(9)
+	meter.add_theme_stylebox_override("background",track)
 	ui.add_child(meter)
 	var bar=HBoxContainer.new(); ui.add_child(bar)
 	for entry in [[w(5),show_home],[w(4),hint]]:
-		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(295,65); style_button(b,Color("24576d")); bar.add_child(b); b.pressed.connect(entry[1])
+		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(310,65); style_button(b,Color("24576d")); bar.add_child(b); b.pressed.connect(entry[1])
 	setup_tray_controls()
 	layout_tray()
 	refresh(); save_game(); queue_redraw()
@@ -397,15 +425,16 @@ func _input(e):
 	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT: press=e.pressed; release=not e.pressed; pos=e.position
 	elif e is InputEventMouseMotion: motion=true; pos=e.position
 	else: return
-	if press and pos.y>180:
+	if press and pos.y>200 and pos.y<1120:
 		var children=get_children(); children.reverse()
 		for node in children:
 			var i=meshes.find(node)
 			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(pos-node.position,paths[i]):
-				drag=i; offset=pos-node.position; move_child(node,get_child_count()-2); break
+				drag=i; offset=pos-node.position; node.z_index=10; break
 	if motion and drag>=0: meshes[drag].position=pos-offset
 	if release and drag>=0:
 		var i=drag; drag=-1
+		meshes[i].z_index=0
 		if meshes[i].position.distance_to(target(i))<cell*0.35: lock_piece(i)
 		else: layout_tray()
 		positions[i]=meshes[i].position; save_game(); refresh()
@@ -413,11 +442,19 @@ func lock_piece(i:int):
 	locked[i]=true; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
+	if not capture_mode:
+		var piece=meshes[i]
+		piece.modulate=Color(1.35,1.35,1.35)
+		create_tween().tween_property(piece,"modulate",Color.WHITE,0.22)
 	tray_ids.erase(i)
 	layout_tray()
 func hint():
 	var i=locked.find(false)
-	if i>=0: lock_piece(i); save_game(); refresh()
+	if i>=0:
+		hints_used+=1
+		lock_piece(i)
+		save_game()
+		refresh()
 func refresh():
 	meter.value=locked.count(true)
 	progress.text=w(6) if locked.count(true)==locked.size() else str(locked.count(true))+" / "+str(locked.size())+" "+w(7)
@@ -560,21 +597,38 @@ func setup_tray_controls():
 	tray_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	tray_label.add_theme_font_size_override("font_size",24)
 	add_child(tray_label)
+	var filter_bar=HBoxContainer.new()
+	filter_bar.position=Vector2(40,665)
+	filter_bar.size=Vector2(640,44)
+	add_child(filter_bar)
+	for entry in [[phrase(["Edges","الحواف","Bordas","Края","Kenarlar"]),func(): edge_only=not edge_only; tray_page=0; layout_tray()],[phrase(["Shuffle","خلط","Misturar","Перемешать","Karıştır"]),func(): tray_ids.shuffle(); layout_tray()]]:
+		var b=Button.new()
+		b.text=entry[0]
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		style_button(b,Color("24576d"))
+		b.add_theme_font_size_override("font_size",21)
+		filter_bar.add_child(b)
+		b.pressed.connect(entry[1])
 func layout_tray():
+	var displayed=tray_ids.filter(func(id): return not edge_only or is_edge(id))
+	if displayed.is_empty() and edge_only:
+		edge_only=false
+		displayed=tray_ids.duplicate()
+	for id in tray_ids: meshes[id].hide()
 	var across=maxi(1,floori(620.0/(cell*1.48)))
 	var down=maxi(1,floori(310.0/(cell*1.48)))
 	tray_size=across*down
-	var pages=maxi(1,ceili(float(tray_ids.size())/tray_size))
+	var pages=maxi(1,ceili(float(displayed.size())/tray_size))
 	tray_page=clampi(tray_page,0,pages-1)
-	for i in range(tray_ids.size()):
-		var id=tray_ids[i]
+	for i in range(displayed.size()):
+		var id=displayed[i]
 		var visible_now=i>=tray_page*tray_size and i<(tray_page+1)*tray_size
 		meshes[id].visible=visible_now
 		if visible_now:
 			var slot=i-tray_page*tray_size
 			meshes[id].position=Vector2(55+(slot%across)*cell*1.48,790+floori(float(slot)/across)*cell*1.48)
 			positions[id]=meshes[id].position
-	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)
+	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)+"  •  "+str(displayed.size())+" "+w(7)
 
 func show_victory():
 	screen="victory"
@@ -599,3 +653,13 @@ func show_victory():
 	place_button(root,phrase(["Next puzzle","اللغز التالي","Próximo puzzle","Следующий пазл","Sonraki yapboz"]),Rect2(24,900,672,100),func(): image_index=(image_index+1)%photos.size(); difficulty(),Color("23864d"))
 	place_button(root,phrase(["Replay","إعادة اللعب","Jogar novamente","Повторить","Tekrar oyna"]),Rect2(24,1020,326,90),func(): start(false),Color("24576d"))
 	place_button(root,w(5),Rect2(370,1020,326,90),show_home,Color("24576d"))
+
+func is_edge(id:int)->bool:
+	var x=id%cols
+	var y=floori(float(id)/cols)
+	return x==0 or y==0 or x==cols-1 or y==rows-1
+func _process(delta:float):
+	if screen=="game" and not victory_shown and is_instance_valid(elapsed_label):
+		elapsed_seconds+=delta
+		var seconds=int(elapsed_seconds)
+		elapsed_label.text="%02d:%02d" % [seconds/60,seconds%60]
