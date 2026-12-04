@@ -146,7 +146,7 @@ func show_home():
 	root.size=Vector2(720,1280)
 	add_child(root)
 	var hero=TextureRect.new()
-	hero.texture=load(photos[image_index])
+	hero.texture=load(photos[1 if photos.size()>1 else 0])
 	hero.position=Vector2(0,0)
 	hero.size=Vector2(720,650)
 	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -159,14 +159,20 @@ func show_home():
 	root.add_child(shade)
 	var brand=TextureRect.new()
 	brand.texture=preload("res://art/ui/brand.svg")
-	brand.position=Vector2(86,20)
-	brand.size=Vector2(548,170)
+	brand.position=Vector2(290,28)
+	brand.size=Vector2(140,100)
 	brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	root.add_child(brand)
+	var brand_name=place_label(root,"JIGVANTA",Rect2(30,125,660,110),76,Color("ffe3a3"))
+	brand_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	brand_name.add_theme_color_override("font_outline_color",Color("112436"))
+	brand_name.add_theme_constant_override("outline_size",12)
+	var brand_sub=place_label(root,"JIGSAW PUZZLES",Rect2(30,230,660,55),32,Color.WHITE)
+	brand_sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var gear=place_button(root,"",Rect2(628,24,66,66),show_languages,Color("24576d"))
-	gear.icon=preload("res://art/ui/settings.svg")
-	gear.expand_icon=true
+	gear.text="⚙"
+	gear.add_theme_font_size_override("font_size",38)
 	var surface=Panel.new()
 	surface.position=Vector2(24,490)
 	surface.size=Vector2(672,690)
@@ -284,7 +290,7 @@ func difficulty():
 	surface.add_child(preview)
 	var heading=place_label(surface,phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(20,390,640,60),32,Color("193b46"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var choices=[Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(15,10),Vector2i(20,10)]
+	var choices=[Vector2i(3,2),Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
 	for i in range(choices.size()):
 		var dims=choices[i]
 		var b=place_button(surface,str(dims.x*dims.y)+" "+w(7),Rect2(20+(i%2)*325,470+floori(float(i)/2)*160,315,136),func(): cols=dims.x; rows=dims.y; start(false),Color("23864d") if i==1 else Color("24576d"))
@@ -309,6 +315,7 @@ func start(restoring:bool):
 			var uv=PackedVector2Array()
 			for p in poly: uv.append((p+Vector2(x,y)*cell)/Vector2(cols*cell,rows*cell)*tex.get_size())
 			var node=Polygon2D.new(); node.polygon=poly; node.uv=uv; node.texture=tex
+			node.antialiased=true
 			add_child(node); meshes.append(node)
 			if not restoring:
 				positions.append(Vector2.ZERO)
@@ -345,7 +352,7 @@ func piece_polygon(x:int,y:int)->PackedVector2Array:
 			if signs[side]!=0 and t>=0.3 and t<=0.7:
 				var u=(t-0.3)/0.4
 				bump=sin(PI*u)*cell*0.22*signs[side]
-				shift=-sin(TAU*u)*cell*0.075
+				shift=-sin(TAU*u)*0.075
 			a.append(p+d*(t+shift)+normal*bump)
 	return a
 func edge_sign(x:int,y:int,axis:int)->int: return 1 if (x*7+y*11+axis)%2==0 else -1
@@ -444,6 +451,16 @@ func capture_screens():
 	if meshes.size() != 24:
 		get_tree().quit(4)
 		return
+	for poly in paths:
+		if Geometry2D.triangulate_polygon(poly).is_empty():
+			push_error("Invalid puzzle polygon")
+			get_tree().quit(7)
+			return
+		for point in poly:
+			if point.x < -cell*0.25 or point.x > cell*1.25 or point.y < -cell*0.25 or point.y > cell*1.25:
+				push_error("Piece geometry exceeds bounds")
+				get_tree().quit(8)
+				return
 	for i in range(8):
 		hint()
 	if locked.count(true) != 8:
@@ -456,6 +473,19 @@ func capture_screens():
 		get_tree().quit(6)
 		return
 	await capture_frame("05-completed")
+	var rendered=get_viewport().get_texture().get_image()
+	var original=tex.get_image()
+	var good=0
+	for y in range(4):
+		for x in range(6):
+			var uv=Vector2((x+0.5)/6.0,(y+0.5)/4.0)
+			var a=rendered.get_pixelv(Vector2i(origin+uv*Vector2(cols,rows)*cell))
+			var b=original.get_pixelv(Vector2i(uv*Vector2(original.get_size())))
+			if absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b)<0.25: good+=1
+	if good<22:
+		push_error("Completed puzzle visual comparison failed: "+str(good))
+		get_tree().quit(9)
+		return
 	get_tree().quit()
 
 func show_credits():
