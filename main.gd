@@ -141,13 +141,19 @@ func show_home():
 	for item in [[phrase(["Gallery","المعرض","Galeria","Галерея","Galeri"]),show_gallery],[phrase(["Daily","يومي","Diário","День","Günlük"]),daily_puzzle]]:
 		var b = Button.new()
 		b.text = item[0]
+		b.icon = preload("res://art/ui/gallery.svg") if row.get_child_count()==0 else preload("res://art/ui/daily.svg")
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width",48)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 100
 		style_button(b,Color("24576d"))
 		row.add_child(b)
 		b.pressed.connect(item[1])
 	if FileAccess.file_exists(SAVE): button(w(1),restore)
-	button(w(2)+"  •  "+lang.to_upper(),show_languages)
+	var settings = button(w(2)+"  •  "+lang.to_upper(),show_languages)
+	settings.icon = preload("res://art/ui/settings.svg")
+	settings.expand_icon = true
+	settings.add_theme_constant_override("icon_max_width",42)
 	if not photo_credits.is_empty(): button(phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),show_credits)
 func daily_puzzle():
 	var date = Time.get_date_dict_from_system()
@@ -158,6 +164,7 @@ func daily_puzzle():
 func show_languages():
 	screen = "languages"
 	clear_screen(); panel()
+	label(w(2),48)
 	for code in WORDS:
 		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
 func show_gallery():
