@@ -13,6 +13,7 @@ var board: Node2D
 var capture_mode = false
 var photo_credits: Array = []
 var credits_open = false
+var collection_filter = "all"
 var tex: Texture2D
 var cols = 4
 var rows = 3
@@ -41,7 +42,7 @@ var image_index = 0
 var kids_mode = false
 var play_mode = "classic"
 var victory_shown = false
-var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","res://art/kids/space.svg"]
+var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","res://art/kids/space.svg","res://art/kids/train.svg","res://art/kids/fruit.svg","res://art/kids/village.svg"]
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
@@ -197,6 +198,7 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	place_label(card,subtitle,Rect2(22,230,390,38),23,Color.WHITE)
 	place_button(card,"▶",Rect2(525,190,120,72),func(): open_mode(mode),Color("23864d"))
 func open_mode(mode:String):
+	collection_filter="all"
 	play_mode=mode
 	kids_mode=mode=="kids"
 	photos=family_photos.duplicate() if kids_mode else (family_photos+scenic_photos if mode=="family" else scenic_photos.duplicate())
@@ -247,8 +249,23 @@ func show_gallery():
 	var intro=place_label(surface,phrase(["Find your next puzzle","اختر لغزك القادم","Escolha seu puzzle","Выберите пазл","Yapbozunu seç"]),Rect2(24,15,632,60),30,Color("193b46"))
 	intro.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var scroll=ScrollContainer.new()
-	scroll.position=Vector2(20,90)
-	scroll.size=Vector2(640,1010)
+	scroll.position=Vector2(20,175)
+	scroll.size=Vector2(640,925)
+	var filters=HBoxContainer.new()
+	filters.position=Vector2(20,80)
+	filters.size=Vector2(640,75)
+	filters.add_theme_constant_override("separation",8)
+	surface.add_child(filters)
+	for key in ["all","art","photo"]:
+		if kids_mode and key=="photo": continue
+		if play_mode=="classic" and key=="art": continue
+		var fb=Button.new()
+		fb.text={"all":phrase(["All","الكل","Todos","Все","Tümü"]),"art":phrase(["Art","رسومات","Arte","Рисунки","Çizim"]),"photo":phrase(["Photos","صور","Fotos","Фото","Fotoğraf"])}[key]
+		fb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		style_button(fb,Color("23864d") if collection_filter==key else Color("24576d"))
+		fb.add_theme_font_size_override("font_size",24)
+		filters.add_child(fb)
+		fb.pressed.connect(func(): collection_filter=key; show_gallery())
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	surface.add_child(scroll)
 	var grid=GridContainer.new()
@@ -258,7 +275,11 @@ func show_gallery():
 	grid.add_theme_constant_override("v_separation",18)
 	scroll.add_child(grid)
 	for i in range(photos.size()):
+		var is_art=photos[i].begins_with("res://art/kids/")
+		if collection_filter=="art" and not is_art: continue
+		if collection_filter=="photo" and is_art: continue
 		var tile=Panel.new()
+		tile.clip_contents=true
 		tile.custom_minimum_size=Vector2(300,265)
 		var st=StyleBoxFlat.new()
 		st.bg_color=Color.WHITE
@@ -274,9 +295,10 @@ func show_gallery():
 		tile.add_child(b)
 		b.pressed.connect(func(): image_index=i; difficulty())
 		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
-		if kids_mode:
-			category=phrase(["Illustrations","رسومات","Ilustrações","Рисунки","Çizimler"])
-		elif i<photo_credits.size() and str(photo_credits[i].get("category",""))=="flowers":
+		if is_art:
+			var art_names={"balloons":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
+			category=art_names.get(photos[i].get_file().get_basename(),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
+		elif i-(family_photos.size() if play_mode=="family" else 0)<photo_credits.size() and str(photo_credits[i-(family_photos.size() if play_mode=="family" else 0)].get("category",""))=="flowers":
 			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
 		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("193b46"))
 		text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
