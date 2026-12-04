@@ -68,38 +68,81 @@ func label(s:String, sz:int):
 	l.add_theme_font_size_override("font_size",sz)
 	ui.add_child(l)
 	return l
+func style_button(b:Button, accent:Color):
+	b.add_theme_font_size_override("font_size",30)
+	for state in ["normal","hover","pressed","focus"]:
+		var st = StyleBoxFlat.new()
+		st.bg_color = accent.lightened(0.1) if state == "hover" else (accent.darkened(0.15) if state == "pressed" else accent)
+		st.set_corner_radius_all(24)
+		st.set_border_width_all(2)
+		st.border_color = accent.lightened(0.32)
+		st.shadow_color = Color(0,0,0,0.32)
+		st.shadow_size = 8
+		st.shadow_offset = Vector2(0,5)
+		b.add_theme_stylebox_override(state,st)
 func button(s:String, action:Callable):
 	var b = Button.new()
 	b.text = s
-	b.custom_minimum_size = Vector2(0,68)
-	b.add_theme_font_size_override("font_size",28)
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color("176b75")
-	style.set_corner_radius_all(18)
-	style.shadow_color = Color(0,0,0,0.25)
-	style.shadow_size = 5
-	style.shadow_offset = Vector2(0,3)
-	style.border_color = Color("4a9b9c")
-	style.set_border_width_all(2)
-	b.add_theme_stylebox_override("normal",style)
+	b.custom_minimum_size = Vector2(0,80)
+	style_button(b,Color("24576d"))
 	ui.add_child(b)
 	b.pressed.connect(action)
+	return b
+func phrase(values:Array)->String:
+	return values[["en","ar","pt","ru","tr"].find(lang)]
+func photo_card(parent:Control, index:int, dimensions:Vector2, action:Callable):
+	var b = Button.new()
+	b.custom_minimum_size = dimensions
+	b.clip_contents = true
+	style_button(b,Color("244c5f"))
+	parent.add_child(b)
+	var image = TextureRect.new()
+	image.texture = load(photos[index])
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(image)
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.offset_left = 7
+	image.offset_right = -7
+	image.offset_top = 7
+	image.offset_bottom = -7
+	b.pressed.connect(action)
+	return b
 func show_home():
 	screen = "home"
 	clear_screen()
 	panel()
-	label("Jigvanta",64)
-	label("Jigsaw Puzzles",34)
-	var pic = TextureRect.new()
-	pic.texture = load(photos[image_index])
-	pic.custom_minimum_size = Vector2(600,440)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ui.add_child(pic)
-	button(w(0),show_gallery)
+	ui.position = Vector2(32,34)
+	ui.size = Vector2(656,1210)
+	ui.add_theme_constant_override("separation",16)
+	var brand = label("JIGVANTA",66)
+	brand.add_theme_color_override("font_color",Color("ffd67e"))
+	label("JIGSAW PUZZLES",25)
+	photo_card(ui,image_index,Vector2(650,430),show_gallery)
+	var play = button("▶  "+w(0),show_gallery)
+	play.custom_minimum_size.y = 102
+	style_button(play,Color("23864d"))
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	ui.add_child(row)
+	for item in [[phrase(["Gallery","المعرض","Galeria","Галерея","Galeri"]),show_gallery],[phrase(["Daily","يومي","Diário","День","Günlük"]),daily_puzzle]]:
+		var b = Button.new()
+		b.text = item[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 100
+		style_button(b,Color("24576d"))
+		row.add_child(b)
+		b.pressed.connect(item[1])
 	if FileAccess.file_exists(SAVE): button(w(1),restore)
-	button(w(2) + "  •  " + lang.to_upper(),show_languages)
-	if not photo_credits.is_empty(): button({"en":"Photo credits","ar":"حقوق الصور","pt":"Créditos","ru":"Авторы фото","tr":"Fotoğraf kaynakları"}[lang],show_credits)
+	button(w(2)+"  •  "+lang.to_upper(),show_languages)
+	if not photo_credits.is_empty(): button(phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),show_credits)
+func daily_puzzle():
+	var date = Time.get_date_dict_from_system()
+	image_index = (int(date.year)*372+int(date.month)*31+int(date.day))%photos.size()
+	cols=6
+	rows=4
+	start(false)
 func show_languages():
 	screen = "languages"
 	clear_screen(); panel()
@@ -107,7 +150,7 @@ func show_languages():
 		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
 func show_gallery():
 	screen = "gallery"
-	clear_screen(); panel(); label("Jigvanta",48)
+	clear_screen(); panel(); label(phrase(["Puzzle gallery","معرض الألغاز","Galeria","Галерея пазлов","Yapboz galerisi"]),40)
 	var scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(630,930)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -119,15 +162,12 @@ func show_gallery():
 	grid.add_theme_constant_override("v_separation",12)
 	scroll.add_child(grid)
 	for i in range(photos.size()):
-		var b = Button.new()
-		b.icon = load(photos[i]); b.expand_icon = true
-		b.custom_minimum_size = Vector2(300,205)
-		grid.add_child(b)
-		b.pressed.connect(func(): image_index=i; difficulty())
+		photo_card(grid,i,Vector2(300,250),func(): image_index=i; difficulty())
 	button(w(5),show_home)
 func difficulty():
 	screen = "difficulty"
 	clear_screen(); panel(); label(w(3),38)
+	photo_card(ui,image_index,Vector2(630,270),show_gallery)
 	for dims in [Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(15,10),Vector2i(20,10)]:
 		button(str(dims.x*dims.y)+" "+w(7),func(): cols=dims.x; rows=dims.y; start(false))
 	button(w(5),show_home)
@@ -157,7 +197,7 @@ func start(restoring:bool):
 	progress=label("",32)
 	var bar=HBoxContainer.new(); ui.add_child(bar)
 	for entry in [[w(5),show_home],[w(4),hint]]:
-		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(295,65); b.add_theme_font_size_override("font_size",26); bar.add_child(b); b.pressed.connect(entry[1])
+		var b=Button.new(); b.text=entry[0]; b.custom_minimum_size=Vector2(295,65); style_button(b,Color("24576d")); bar.add_child(b); b.pressed.connect(entry[1])
 	refresh(); save_game(); queue_redraw()
 func piece_polygon(x:int,y:int)->PackedVector2Array:
 	var a=PackedVector2Array()
@@ -173,9 +213,12 @@ func piece_polygon(x:int,y:int)->PackedVector2Array:
 func edge_sign(x:int,y:int,axis:int)->int: return 1 if (x*7+y*11+axis)%2==0 else -1
 func target(i:int)->Vector2: return origin+Vector2(i%cols,floori(float(i)/cols))*cell
 func _draw():
-	draw_rect(Rect2(0,0,720,1280),Color("173e49"))
+	for y in range(0,1280,8):
+		draw_rect(Rect2(0,y,720,8),Color("142d46").lerp(Color("071725"),float(y)/1280.0))
 	if screen=="game":
-		draw_rect(Rect2(origin,Vector2(cols,rows)*cell),Color("ad8764"))
+		draw_rect(Rect2(origin-Vector2(14,14),Vector2(cols,rows)*cell+Vector2(28,28)),Color("805938"))
+		draw_rect(Rect2(origin,Vector2(cols,rows)*cell),Color("d9b88a"))
+		draw_texture_rect(tex,Rect2(origin,Vector2(cols,rows)*cell),false,Color(1,1,1,0.16))
 		for i in range(paths.size()):
 			var p=PackedVector2Array()
 			for v in paths[i]: p.append(v+target(i))
