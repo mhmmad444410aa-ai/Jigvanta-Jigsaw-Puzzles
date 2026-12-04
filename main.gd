@@ -46,7 +46,7 @@ var image_index = 0
 var kids_mode = false
 var play_mode = "classic"
 var victory_shown = false
-var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","res://art/kids/space.svg","res://art/kids/train.svg","res://art/kids/fruit.svg","res://art/kids/village.svg"]
+var family_photos = ["res://art/kids/balloons_deluxe.svg","res://art/kids/garden.svg","res://art/kids/space.svg","res://art/kids/train.svg","res://art/kids/fruit.svg","res://art/kids/village.svg"]
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
@@ -332,7 +332,7 @@ func show_gallery():
 		b.pressed.connect(func(): image_index=i; difficulty())
 		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
 		if is_art:
-			var art_names={"balloons":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
+			var art_names={"balloons_deluxe":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
 			category=art_names.get(photos[i].get_file().get_basename(),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
 		elif i-(family_photos.size() if play_mode=="family" else 0)<photo_credits.size() and str(photo_credits[i-(family_photos.size() if play_mode=="family" else 0)].get("category",""))=="flowers":
 			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
