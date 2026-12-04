@@ -105,22 +105,23 @@ func label(s:String, sz:int):
 	return l
 func style_button(b:Button, accent:Color):
 	var primary=accent.g>accent.b
-	var base=Color("117f70") if primary else Color("e9e5da")
-	var ink=Color.WHITE if primary else Color("233e3d")
+	var base=Color("bd7825") if primary else Color("203e65")
+	var ink=Color("fff7df")
 	b.add_theme_font_size_override("font_size",28)
 	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		b.add_theme_color_override(key,ink)
-	b.add_theme_color_override("font_disabled_color",Color("84928e"))
+	b.add_theme_color_override("font_disabled_color",Color("b6bcc9"))
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var st=StyleBoxFlat.new()
-		st.bg_color=base.lightened(0.08) if state=="hover" else (base.darkened(0.12) if state=="pressed" else base)
-		if state=="disabled": st.bg_color=Color("d6dbd5")
-		st.set_corner_radius_all(20)
-		st.set_border_width_all(2)
-		st.border_color=base.lightened(0.14) if primary else Color("c9d1c6")
-		st.shadow_color=Color(0.02,0.10,0.09,0.18)
-		st.shadow_size=4 if state!="pressed" else 0
-		st.shadow_offset=Vector2(0,4)
+		st.bg_color=base.lightened(0.14) if state=="hover" else (base.darkened(0.18) if state=="pressed" else base)
+		if state=="disabled": st.bg_color=Color("455268")
+		st.set_corner_radius_all(18)
+		st.set_border_width_all(3)
+		st.border_color=Color("f2ce82") if state!="disabled" else Color("62718a")
+		st.border_width_bottom=6
+		st.shadow_color=Color(0.02,0.06,0.12,0.48)
+		st.shadow_size=6 if state!="pressed" else 0
+		st.shadow_offset=Vector2(0,5)
 		b.add_theme_stylebox_override(state,st)
 func button(s:String, action:Callable):
 	var b = Button.new()
@@ -183,18 +184,34 @@ func show_home():
 	root.size=Vector2(720,1280)
 	root.clip_contents=true
 	add_child(root)
-	var heading=place_label(root,"Jigvanta",Rect2(28,18,560,84),66,Color("fff3d4"))
-	heading.add_theme_color_override("font_shadow_color",Color("132e32"))
-	heading.add_theme_constant_override("shadow_offset_y",3)
-	place_label(root,"JIGSAW PUZZLES   ★ "+str(earned_stars),Rect2(32,100,570,44),23,Color("beded4"))
-	place_button(root,"⚙",Rect2(610,28,80,80),show_languages,Color("24576d"))
-	mode_card(root,Rect2(26,162,668,392),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("f4dfb9"))
-	mode_card(root,Rect2(26,572,326,444),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("d5e8d8"))
-	mode_card(root,Rect2(368,572,326,444),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("d8e4ed"))
-	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(26,1036,326,90),daily_puzzle,Color("23864d"))
-	var resume=place_button(root,w(1),Rect2(368,1036,326,90),restore,Color("24576d"))
+	var hero=TextureRect.new()
+	hero.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero.texture=load(scenic_photos[0])
+	hero.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(hero)
+	hero.size=Vector2(720,405)
+	var shade=ColorRect.new()
+	shade.color=Color(0.03,0.07,0.15,0.48)
+	shade.size=hero.size
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+	var brand=place_label(root,"JIGVANTA",Rect2(28,65,664,105),76,Color("ffe2a0"))
+	brand.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	brand.add_theme_color_override("font_outline_color",Color("17233b"))
+	brand.add_theme_constant_override("outline_size",8)
+	var sub=place_label(root,"J I G S A W   P U Z Z L E S",Rect2(20,171,680,44),24,Color.WHITE)
+	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	place_button(root,"⚙",Rect2(620,18,74,70),show_languages,Color("24576d"))
+	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(135,259,450,90),daily_puzzle,Color("23864d"))
+	var h=place_label(root,phrase(["Choose your collection","اختر مجموعتك","Escolha sua coleção","Выберите коллекцию","Koleksiyonunu seç"]),Rect2(28,410,664,56),32,Color("fff1d5"))
+	h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mode_card(root,Rect2(26,480,668,214),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("655197"))
+	mode_card(root,Rect2(26,708,668,214),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("9b573d"))
+	mode_card(root,Rect2(26,936,668,214),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("31567b"))
+	var resume=place_button(root,w(1),Rect2(26,1170,326,80),restore,Color("24576d"))
 	resume.disabled=not FileAccess.file_exists(SAVE)
-	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(180,1150,360,70),show_credits,Color("24576d")).add_theme_font_size_override("font_size",23)
+	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(368,1170,326,80),show_credits,Color("24576d")).add_theme_font_size_override("font_size",22)
 func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
 	var card=Panel.new()
 	card.position=rect.position
@@ -202,27 +219,28 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	card.clip_contents=true
 	var st=StyleBoxFlat.new()
 	st.bg_color=accent
-	st.set_corner_radius_all(26)
-	st.shadow_color=Color(0,0,0,0.24)
+	st.set_corner_radius_all(24)
+	st.set_border_width_all(3)
+	st.border_color=Color("efc97c")
+	st.shadow_color=Color(0,0,0,0.35)
 	st.shadow_size=8
 	card.add_theme_stylebox_override("panel",st)
 	parent.add_child(card)
 	var pic=TextureRect.new()
 	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture=load(path)
 	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(pic)
 	pic.position=Vector2(8,8)
-	pic.size=Vector2(rect.size.x-16,rect.size.y-118)
-	var t=place_label(card,title,Rect2(16,rect.size.y-108,rect.size.x-32,54),36,Color("233e3d"))
-	t.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var sub=place_label(card,subtitle,Rect2(16,rect.size.y-56,rect.size.x-32,42),23,Color("536b61"))
-	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	pic.size=Vector2(300,198)
+	place_label(card,title,Rect2(320,32,272,66),40,Color("fff5df"))
+	place_label(card,subtitle,Rect2(322,110,270,42),24,Color("f5dfbc"))
+	place_button(card,"›",Rect2(585,68,66,76),func(): open_mode(mode),Color("23864d"))
 	var hit=Button.new()
 	hit.flat=true
 	hit.position=Vector2.ZERO
-	hit.size=rect.size
+	hit.size=Vector2(575,214)
 	card.add_child(hit)
 	hit.pressed.connect(func(): open_mode(mode))
 func open_mode(mode:String):
@@ -447,14 +465,30 @@ func piece_polygon(x:int,y:int)->PackedVector2Array:
 	return a
 func edge_sign(x:int,y:int,axis:int)->int: return 1 if (x*7+y*11+axis)%2==0 else -1
 func target(i:int)->Vector2: return origin+Vector2(i%cols,floori(float(i)/cols))*cell
+func draw_frame(rect:Rect2):
+	var st=StyleBoxFlat.new()
+	st.bg_color=Color("a76937")
+	st.set_corner_radius_all(20)
+	st.set_border_width_all(5)
+	st.border_color=Color("eac187")
+	st.shadow_color=Color(0,0,0,0.55)
+	st.shadow_size=12
+	st.shadow_offset=Vector2(0,8)
+	draw_style_box(st,rect)
+	var inner=StyleBoxFlat.new()
+	inner.bg_color=Color("744528")
+	inner.set_corner_radius_all(11)
+	inner.set_border_width_all(2)
+	inner.border_color=Color("f2d3a1")
+	draw_style_box(inner,rect.grow(-9))
 func _draw():
 	for y in range(0,1280,8):
-		draw_rect(Rect2(0,y,720,8),Color("214d4b").lerp(Color("102d30"),float(y)/1280.0))
+		draw_rect(Rect2(0,y,720,8),Color("30486c").lerp(Color("101a31"),float(y)/1280.0))
 	if screen=="game":
-		draw_rect(Rect2(origin-Vector2(14,14),Vector2(cols,rows)*cell+Vector2(28,28)),Color("805938"))
+		draw_frame(Rect2(origin-Vector2(19,19),Vector2(cols,rows)*cell+Vector2(38,38)))
 		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(origin,Vector2(cols,rows)*cell),false)
 		if preview_on: draw_texture_rect(tex,Rect2(origin,Vector2(cols,rows)*cell),false,Color(1,1,1,0.16))
-		draw_rect(Rect2(28,760,664,360),Color("63472f"))
+		draw_frame(Rect2(24,756,672,368))
 		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(38,770,644,340),false,Color(0.8,0.75,0.68))
 		for i in range(paths.size()):
 			var p=PackedVector2Array()
