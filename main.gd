@@ -78,15 +78,16 @@ func label(s:String, sz:int):
 	return l
 func style_button(b:Button, accent:Color):
 	b.add_theme_font_size_override("font_size",30)
+	b.add_theme_color_override("font_color",Color.WHITE)
+	b.add_theme_color_override("font_outline_color",Color("112436"))
+	b.add_theme_constant_override("outline_size",4)
+	var asset = "emerald" if accent.g > accent.b else "navy"
 	for state in ["normal","hover","pressed","focus"]:
-		var st = StyleBoxFlat.new()
-		st.bg_color = accent.lightened(0.1) if state == "hover" else (accent.darkened(0.15) if state == "pressed" else accent)
-		st.set_corner_radius_all(24)
-		st.set_border_width_all(2)
-		st.border_color = accent.lightened(0.32)
-		st.shadow_color = Color(0,0,0,0.32)
-		st.shadow_size = 8
-		st.shadow_offset = Vector2(0,5)
+		var st = StyleBoxTexture.new()
+		st.texture = load("res://art/ui/"+asset+".svg")
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+			st.set_texture_margin(side,30)
+		st.modulate_color = Color(0.85,0.85,0.85) if state=="pressed" else Color.WHITE
 		b.add_theme_stylebox_override(state,st)
 func button(s:String, action:Callable):
 	var b = Button.new()
@@ -124,9 +125,12 @@ func show_home():
 	ui.position = Vector2(32,34)
 	ui.size = Vector2(656,1210)
 	ui.add_theme_constant_override("separation",16)
-	var brand = label("JIGVANTA",66)
-	brand.add_theme_color_override("font_color",Color("ffd67e"))
-	label("JIGSAW PUZZLES",25)
+	var brand = TextureRect.new()
+	brand.texture = preload("res://art/ui/brand.svg")
+	brand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	brand.custom_minimum_size = Vector2(640,200)
+	ui.add_child(brand)
 	photo_card(ui,image_index,Vector2(650,430),show_gallery)
 	var play = button("▶  "+w(0),show_gallery)
 	play.custom_minimum_size.y = 102
@@ -243,10 +247,10 @@ func _draw():
 		draw_rect(Rect2(0,y,720,8),Color("142d46").lerp(Color("071725"),float(y)/1280.0))
 	if screen=="game":
 		draw_rect(Rect2(origin-Vector2(14,14),Vector2(cols,rows)*cell+Vector2(28,28)),Color("805938"))
-		draw_rect(Rect2(origin,Vector2(cols,rows)*cell),Color("d9b88a"))
+		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(origin,Vector2(cols,rows)*cell),false)
 		if preview_on: draw_texture_rect(tex,Rect2(origin,Vector2(cols,rows)*cell),false,Color(1,1,1,0.16))
 		draw_rect(Rect2(28,760,664,360),Color("63472f"))
-		draw_rect(Rect2(38,770,644,340),Color("96714e"))
+		draw_texture_rect(preload("res://art/ui/wood.svg"),Rect2(38,770,644,340),false,Color(0.8,0.75,0.68))
 		for i in range(paths.size()):
 			var p=PackedVector2Array()
 			for v in paths[i]: p.append(v+target(i))
