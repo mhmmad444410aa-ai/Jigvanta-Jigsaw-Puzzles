@@ -15,7 +15,8 @@ def ball(p,s,m):
     return apply(o,m)
 def box(p,s,m,b=.12):
     bpy.ops.mesh.primitive_cube_add(size=1,location=p);o=bpy.context.object;o.dimensions=s;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    mod=o.modifiers.new('Rounded toy edges','BEVEL');mod.width=b;mod.segments=4;o.modifiers.new('Normals','WEIGHTED_NORMAL')
+    if b>0:
+        mod=o.modifiers.new('Rounded toy edges','BEVEL');mod.width=b;mod.segments=4;o.modifiers.new('Normals','WEIGHTED_NORMAL')
     return apply(o,m)
 def cyl(p,r,d,m,rot=(0,0,0)):
     bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=r,depth=d,location=p,rotation=rot);o=bpy.context.object
@@ -65,7 +66,7 @@ def scene(kind):
     bpy.ops.object.camera_add(location=(10,-14,11));cam=bpy.context.object;aim(cam,(0,0,1.4));cam.data.type='ORTHO';cam.data.ortho_scale=11.4;bpy.context.scene.camera=cam
     for loc,power,size in [((1,-6,10),1800,7),((-6,2,6),1100,5),((4,5,8),1600,4)]:
         bpy.ops.object.light_add(type='AREA',location=loc);o=bpy.context.object;o.data.energy=power;o.data.shape='DISK';o.data.size=size;aim(o,(0,0,0))
-    sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.samples=24;sc.cycles.use_denoising=True
-    sc.world.color=(.3,.3,.3);sc.render.resolution_x=1200;sc.render.resolution_y=800;sc.render.resolution_percentage=100
+    sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.samples=16;sc.cycles.use_denoising=True
+    sc.world.use_nodes=True;sc.world.node_tree.nodes.get('Background').inputs[0].default_value=(.4,.45,.5,1);sc.world.node_tree.nodes.get('Background').inputs[1].default_value=.65;sc.render.resolution_x=1200;sc.render.resolution_y=800;sc.render.resolution_percentage=100
     sc.render.image_settings.file_format='PNG';sc.render.filepath=str(OUT/(kind+'_3d.png'));bpy.ops.render.render(write_still=True)
 for k in ['balloons','garden','space','train','fruit','village']:scene(k)
