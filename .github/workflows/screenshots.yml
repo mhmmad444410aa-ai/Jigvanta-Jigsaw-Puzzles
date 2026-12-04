@@ -8,7 +8,7 @@ permissions:
 jobs:
   screenshots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot and virtual display
@@ -25,13 +25,18 @@ jobs:
         run: python3 tools/import_audio.py
       - name: Import external UI assets
         run: python3 tools/import_ui.py
+      - name: Render six original 3D puzzle illustrations
+        run: |
+          sudo apt-get install -y blender
+          blender -b -t 4 --python-exit-code 11 --python tools/render_dioramas.py
+          for f in balloons garden space train fruit village; do test -s art/kids/${f}_3d.png; done
       - name: Import project
         run: godot --headless --editor --import --path . --quit
       - name: Capture actual running game
         run: |
           mkdir -p screenshots
           timeout 120 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --rendering-method gl_compatibility --resolution 720x1280 -- --capture
-          for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed; do test -s screenshots/$f.png; done
+          for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed 06-family-gallery 07-family-difficulty 08-family-gameplay 09-victory; do test -s screenshots/$f.png; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
