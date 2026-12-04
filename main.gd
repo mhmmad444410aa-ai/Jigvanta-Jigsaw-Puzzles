@@ -51,6 +51,7 @@ var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
 	load_rewards()
+	load_3d_art()
 	load_photo_catalog()
 	scenic_photos=photos.duplicate()
 	lang = OS.get_locale_language()
@@ -59,6 +60,14 @@ func _ready():
 	if "--capture" in OS.get_cmdline_user_args():
 		capture_mode = true
 		capture_screens.call_deferred()
+func load_3d_art():
+	var kinds=["balloons","garden","space","train","fruit","village"]
+	for i in range(kinds.size()):
+		var path="res://art/kids/"+kinds[i]+"_3d.png"
+		if ResourceLoader.exists(path): family_photos[i]=path
+	if "--capture" in OS.get_cmdline_user_args():
+		for path in family_photos:
+			assert(path.ends_with("_3d.png"),"Missing rendered 3D artwork: "+path)
 func load_photo_catalog():
 	var file = FileAccess.open("res://art/photos/credits.json",FileAccess.READ)
 	if not file: return
@@ -174,35 +183,18 @@ func show_home():
 	root.size=Vector2(720,1280)
 	root.clip_contents=true
 	add_child(root)
-	place_label(root,"Jigvanta",Rect2(30,28,480,82),62,Color("f8f2df"))
-	place_label(root,"JIGSAW PUZZLES",Rect2(34,108,490,34),22,Color("a9d6c8"))
-	var gear=place_button(root,"⚙",Rect2(612,38,76,76),show_languages,Color("24576d"))
-	gear.add_theme_font_size_override("font_size",36)
-	var feature=light_surface(root,Rect2(28,164,664,355))
-	feature.clip_contents=true
-	var pic=TextureRect.new()
-	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.texture=load(scenic_photos[mini(1,scenic_photos.size()-1)])
-	feature.add_child(pic)
-	pic.position=Vector2(0,0)
-	pic.size=Vector2(664,235)
-	var caption=place_label(feature,phrase(["Daily escape","استراحة يومية","Pausa diária","Отдых дня","Günlük mola"]),Rect2(22,247,410,45),34,Color("233e3d"))
-	place_label(feature,"★ "+str(earned_stars),Rect2(24,294,300,40),24,Color("846322"))
-	place_button(feature,w(0),Rect2(464,260,175,72),daily_puzzle,Color("23864d"))
-	mode_card(root,Rect2(28,543,664,172),"res://art/kids/balloons.svg",phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("f4dfb9"))
-	mode_card(root,Rect2(28,731,664,172),"res://art/kids/garden.svg",phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("d5e8d8"))
-	mode_card(root,Rect2(28,919,664,172),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("d8e4ed"))
-	var resume=place_button(root,w(1),Rect2(28,1115,664,78),restore,Color("23864d"))
+	var heading=place_label(root,"Jigvanta",Rect2(28,18,560,84),66,Color("fff3d4"))
+	heading.add_theme_color_override("font_shadow_color",Color("132e32"))
+	heading.add_theme_constant_override("shadow_offset_y",3)
+	place_label(root,"JIGSAW PUZZLES   ★ "+str(earned_stars),Rect2(32,100,570,44),23,Color("beded4"))
+	place_button(root,"⚙",Rect2(610,28,80,80),show_languages,Color("24576d"))
+	mode_card(root,Rect2(26,162,668,392),family_photos[0],phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+w(7),"kids",Color("f4dfb9"))
+	mode_card(root,Rect2(26,572,326,444),family_photos[1],phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+w(7),"family",Color("d5e8d8"))
+	mode_card(root,Rect2(368,572,326,444),scenic_photos[mini(1,scenic_photos.size()-1)],phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+w(7),"classic",Color("d8e4ed"))
+	place_button(root,phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(26,1036,326,90),daily_puzzle,Color("23864d"))
+	var resume=place_button(root,w(1),Rect2(368,1036,326,90),restore,Color("24576d"))
 	resume.disabled=not FileAccess.file_exists(SAVE)
-	var credits=place_label(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(28,1210,664,48),21,Color("c5d8cb"))
-	credits.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var credit_button=Button.new()
-	credit_button.flat=true
-	credit_button.position=Vector2(28,1210)
-	credit_button.size=Vector2(664,48)
-	root.add_child(credit_button)
-	credit_button.pressed.connect(show_credits)
+	place_button(root,phrase(["Photo credits","حقوق الصور","Créditos","Авторы фото","Fotoğraf kaynakları"]),Rect2(180,1150,360,70),show_credits,Color("24576d")).add_theme_font_size_override("font_size",23)
 func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:String,mode:String,accent:Color):
 	var card=Panel.new()
 	card.position=rect.position
@@ -211,8 +203,8 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	var st=StyleBoxFlat.new()
 	st.bg_color=accent
 	st.set_corner_radius_all(26)
-	st.shadow_color=Color(0,0,0,0.16)
-	st.shadow_size=5
+	st.shadow_color=Color(0,0,0,0.24)
+	st.shadow_size=8
 	card.add_theme_stylebox_override("panel",st)
 	parent.add_child(card)
 	var pic=TextureRect.new()
@@ -221,15 +213,16 @@ func mode_card(parent:Control,rect:Rect2,path:String,title:String,subtitle:Strin
 	pic.texture=load(path)
 	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	card.add_child(pic)
-	pic.position=Vector2(12,12)
-	pic.size=Vector2(240,148)
-	place_label(card,title,Rect2(274,30,300,55),38,Color("233e3d"))
-	place_label(card,subtitle,Rect2(276,89,300,40),24,Color("536b61"))
-	place_button(card,"›",Rect2(578,49,66,74),func(): open_mode(mode),Color("23864d"))
+	pic.position=Vector2(8,8)
+	pic.size=Vector2(rect.size.x-16,rect.size.y-118)
+	var t=place_label(card,title,Rect2(16,rect.size.y-108,rect.size.x-32,54),36,Color("233e3d"))
+	t.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var sub=place_label(card,subtitle,Rect2(16,rect.size.y-56,rect.size.x-32,42),23,Color("536b61"))
+	sub.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var hit=Button.new()
 	hit.flat=true
 	hit.position=Vector2.ZERO
-	hit.size=Vector2(568,172)
+	hit.size=rect.size
 	card.add_child(hit)
 	hit.pressed.connect(func(): open_mode(mode))
 func open_mode(mode:String):
@@ -332,8 +325,8 @@ func show_gallery():
 		b.pressed.connect(func(): image_index=i; difficulty())
 		var category=phrase(["Nature","الطبيعة","Natureza","Природа","Doğa"])
 		if is_art:
-			var art_names={"balloons_deluxe":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
-			category=art_names.get(photos[i].get_file().get_basename(),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
+			var art_names={"balloons":phrase(["Balloons","مناطيد","Balões","Шары","Balonlar"]),"garden":phrase(["Garden","حديقة","Jardim","Сад","Bahçe"]),"space":phrase(["Space","الفضاء","Espaço","Космос","Uzay"]),"train":phrase(["Train","قطار","Trem","Поезд","Tren"]),"fruit":phrase(["Fruit","فواكه","Frutas","Фрукты","Meyve"]),"village":phrase(["Village","قرية","Vila","Деревня","Köy"])}
+			category=art_names.get(photos[i].get_file().get_basename().replace("_3d",""),phrase(["Art","رسومات","Arte","Рисунки","Çizim"]))
 		elif i-(family_photos.size() if play_mode=="family" else 0)<photo_credits.size() and str(photo_credits[i-(family_photos.size() if play_mode=="family" else 0)].get("category",""))=="flowers":
 			category=phrase(["Flowers","الزهور","Flores","Цветы","Çiçekler"])
 		var text=place_label(tile,category+"  •  "+str(i+1),Rect2(12,214,276,45),23,Color("193b46"))
