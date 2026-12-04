@@ -35,6 +35,10 @@ var elapsed_label: Label
 var elapsed_seconds=0.0
 var edge_only=false
 var hints_used=0
+var sound_enabled=true
+var rewards: Dictionary={}
+var earned_stars=0
+var audio: AudioStreamPlayer
 var snap_fx: Node2D
 var offset = Vector2.ZERO
 var progress: Label
@@ -46,6 +50,7 @@ var family_photos = ["res://art/kids/balloons.svg","res://art/kids/garden.svg","
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
+	load_rewards()
 	load_photo_catalog()
 	scenic_photos=photos.duplicate()
 	lang = OS.get_locale_language()
@@ -165,7 +170,7 @@ func show_home():
 	var title=place_label(root,"JIGVANTA",Rect2(24,25,580,88),58,Color("ffdf9b"))
 	title.add_theme_color_override("font_outline_color",Color("081c26"))
 	title.add_theme_constant_override("outline_size",5)
-	place_label(root,"JIGSAW PUZZLES",Rect2(28,110,580,45),24,Color("c9dfda"))
+	place_label(root,"JIGSAW PUZZLES   ★ "+str(earned_stars),Rect2(28,110,580,45),24,Color("c9dfda"))
 	var gear=place_button(root,"⚙",Rect2(620,32,76,76),show_languages,Color("24576d"))
 	gear.add_theme_font_size_override("font_size",32)
 	mode_card(root,Rect2(24,180,672,280),"res://art/kids/balloons.svg",phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),phrase(["4–12 pieces","٤–١٢ قطعة","4–12 peças","4–12 деталей","4–12 parça"]),"kids",Color("d66e55"))
@@ -219,6 +224,7 @@ func show_languages():
 	screen = "languages"
 	clear_screen(); panel()
 	label(w(2),48)
+	button(phrase(["Sound effects","المؤثرات الصوتية","Efeitos sonoros","Звуковые эффекты","Ses efektleri"])+": "+("✓" if sound_enabled else "×"),func(): sound_enabled=not sound_enabled; persist_rewards(); show_languages())
 	for code in WORDS:
 		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
 func light_surface(parent:Control,rect:Rect2):
@@ -465,6 +471,7 @@ func lock_piece(i:int):
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
 	if not capture_mode:
+		play_effect("snap")
 		var piece=meshes[i]
 		piece.modulate=Color(1.35,1.35,1.35)
 		create_tween().tween_property(piece,"modulate",Color.WHITE,0.22)
@@ -482,13 +489,14 @@ func refresh():
 	progress.text=w(6) if locked.count(true)==locked.size() else str(locked.count(true))+" / "+str(locked.size())+" "+w(7)
 	if locked.count(true)==locked.size() and not victory_shown and not capture_mode:
 		victory_shown=true
+		register_completion()
 		show_victory.call_deferred()
 func save_game():
 	if capture_mode: return
 	var p=[]
 	for v in positions: p.append([v.x,v.y])
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode,"mode":play_mode}))
+	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode,"mode":play_mode,"elapsed":elapsed_seconds,"hints":hints_used}))
 func restore():
 	var f=FileAccess.open(SAVE,FileAccess.READ)
 	if not f: return
@@ -500,6 +508,8 @@ func restore():
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
 	start(true)
+	elapsed_seconds=float(d.get("elapsed",0.0))
+	hints_used=int(d.get("hints",0))
 
 func capture_frame(name:String):
 	await get_tree().process_frame
@@ -660,7 +670,9 @@ func show_victory():
 	add_child(root)
 	var heading=place_label(root,w(6),Rect2(24,55,672,95),58,Color("ffe1a0"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var star=place_label(root,"★  ★  ★",Rect2(24,155,672,100),68,Color("ffd15e"))
+	play_effect("win")
+	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)
+	var star=place_label(root,"★ ".repeat(stars)+"☆ ".repeat(3-stars),Rect2(24,155,672,100),68,Color("ffd15e"))
 	star.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var surface=light_surface(root,Rect2(24,280,672,590))
 	var pic=TextureRect.new()
@@ -670,7 +682,7 @@ func show_victory():
 	pic.position=Vector2(16,16)
 	pic.size=Vector2(640,460)
 	surface.add_child(pic)
-	var info=place_label(surface,str(cols*rows)+" "+w(7),Rect2(16,490,640,75),36,Color("193b46"))
+	var info=place_label(surface,str(cols*rows)+" "+w(7)+"   •   "+str(int(elapsed_seconds))+" s",Rect2(16,490,640,75),36,Color("193b46"))
 	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	place_button(root,phrase(["Next puzzle","اللغز التالي","Próximo puzzle","Следующий пазл","Sonraki yapboz"]),Rect2(24,900,672,100),func(): image_index=(image_index+1)%photos.size(); difficulty(),Color("23864d"))
 	place_button(root,phrase(["Replay","إعادة اللعب","Jogar novamente","Повторить","Tekrar oyna"]),Rect2(24,1020,326,90),func(): start(false),Color("24576d"))
@@ -685,3 +697,35 @@ func _process(delta:float):
 		elapsed_seconds+=delta
 		var seconds=int(elapsed_seconds)
 		elapsed_label.text="%02d:%02d" % [seconds/60,seconds%60]
+
+func play_effect(kind:String):
+	if not sound_enabled or capture_mode: return
+	var path="res://art/audio/"+kind+".ogg"
+	if not ResourceLoader.exists(path): return
+	if not is_instance_valid(audio):
+		audio=AudioStreamPlayer.new()
+		add_child(audio)
+	audio.stream=load(path)
+	audio.volume_db=-16
+	audio.play()
+func load_rewards():
+	var file=FileAccess.open("user://rewards.json",FileAccess.READ)
+	if not file: return
+	var data=JSON.parse_string(file.get_as_text())
+	if data is Dictionary:
+		rewards=data.get("records",{})
+		sound_enabled=bool(data.get("sound",true))
+		for record in rewards.values():
+			earned_stars+=int(record.get("stars",0))
+func persist_rewards():
+	if capture_mode: return
+	var file=FileAccess.open("user://rewards.json",FileAccess.WRITE)
+	if file: file.store_string(JSON.stringify({"records":rewards,"sound":sound_enabled}))
+func register_completion():
+	var key=photos[image_index]+":"+str(cols)+"x"+str(rows)
+	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)
+	var old=rewards.get(key,{})
+	var previous=int(old.get("stars",0))
+	earned_stars+=maxi(0,stars-previous)
+	rewards[key]={"stars":maxi(stars,previous),"best_seconds":minf(float(old.get("best_seconds",elapsed_seconds)),elapsed_seconds)}
+	persist_rewards()
