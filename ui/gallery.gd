@@ -8,7 +8,7 @@ func configure(owner_app: Control):
 	app=owner_app
 	var bg=ColorRect.new()
 	bg.color=Color("eee5d3")
-	bg.size=Vector2(720,1280)
+	bg.size=Vector2(720,app.screen_height)
 	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var header=Panel.new()
@@ -34,9 +34,10 @@ func configure(owner_app: Control):
 		b.add_theme_font_size_override("font_size",27)
 		filters.add_child(b)
 		b.pressed.connect(func(): app.collection_filter=key; app.show_gallery())
-	var scroll=ScrollContainer.new()
+	var scroll=preload("res://ui/touch_scroll.gd").new()
+	scroll.name="GalleryScroll"
 	scroll.position=Vector2(22,286)
-	scroll.size=Vector2(676,966)
+	scroll.size=Vector2(676,app.screen_height-310)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var stack=VBoxContainer.new()
@@ -50,6 +51,7 @@ func configure(owner_app: Control):
 		if app.collection_filter=="photo" and family: continue
 		var tile=Panel.new()
 		tile.clip_contents=true
+		tile.mouse_filter=Control.MOUSE_FILTER_PASS
 		tile.custom_minimum_size=Vector2(638,389)
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.add_theme_stylebox_override("panel",surface(IVORY,22))
@@ -62,6 +64,7 @@ func configure(owner_app: Control):
 		b.position=Vector2(10,10)
 		b.size=Vector2(618,286)
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+		b.mouse_filter=Control.MOUSE_FILTER_PASS
 		tile.add_child(b)
 		b.pressed.connect(func(): app.image_index=i; app.difficulty())
 		var category:String=category_for(path)
@@ -70,6 +73,7 @@ func configure(owner_app: Control):
 		app.place_label(tile,details,Rect2(22,346,470,34),22,Color("76603f"))
 		var choose=app.place_button(tile,app.w(0),Rect2(502,311,122,64),func(): app.image_index=i; app.difficulty(),Color("23864d"))
 		choose.add_theme_font_size_override("font_size",24)
+		choose.mouse_filter=Control.MOUSE_FILTER_PASS
 
 func category_for(path:String)->String:
 	var id:String=path.get_file().get_basename()

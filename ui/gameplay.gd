@@ -25,7 +25,7 @@ func configure(app: Control):
 	tray_label.add_theme_font_size_override("font_size",25)
 	meter.max_value=app.cols*app.rows
 	var actions = [
-		[$ZoomBar/Pan,app.phrase(["Pan","تحريك","Mover","Сдвиг","Kaydır"]),pan_requested,Color("24576d")],
+		[$ZoomBar/Pan,app.phrase(["Move board","حرّك اللوحة","Mover","Сдвиг","Kaydır"]),pan_requested,Color("24576d")],
 		[$Header/Home,app.w(5),home_requested,Color("24576d")],
 		[$Header/Hint,app.w(4),hint_requested,Color("23864d")],
 		[$Filters/Edges,app.phrase(["Edges","الحواف","Bordas","Края","Kenarlar"]),edges_requested,Color("24576d")],
@@ -76,5 +76,5 @@ func update_zoom(app:Control):
 	$ZoomBar/Plus.disabled=app.zoom_factor>=3.0
 	$ZoomBar/Reset.text=str(roundi(app.zoom_factor*100.0))+"%"
 	$ZoomBar/Pan.disabled=app.zoom_factor<=1.0
-	$ZoomBar/Pan.text=app.phrase(["Pan","تحريك","Mover","Сдвиг","Kaydır"])+(" ✓" if app.pan_mode else "")
+	$ZoomBar/Pan.text=app.phrase(["Move board","حرّك اللوحة","Mover","Сдвиг","Kaydır"])+(" ✓" if app.pan_mode else "")
 	app.style_button($ZoomBar/Pan,Color("23864d") if app.pan_mode else Color("24576d"))

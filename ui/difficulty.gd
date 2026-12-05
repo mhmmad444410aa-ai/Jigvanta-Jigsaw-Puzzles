@@ -7,7 +7,7 @@ func configure(owner_app: Control):
 	app=owner_app
 	var bg=ColorRect.new()
 	bg.color=Color("eee5d3")
-	bg.size=Vector2(720,1280)
+	bg.size=Vector2(720,app.screen_height)
 	bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var header=Panel.new()
@@ -46,17 +46,18 @@ func configure(owner_app: Control):
 	]
 	var card_parent:Control=self
 	if choices.size()>4:
-		var scroll=ScrollContainer.new()
+		var scroll=preload("res://ui/touch_scroll.gd").new()
 		scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 		scroll.name="ExpertScroll"
 		scroll.position=Vector2(20,752)
-		scroll.size=Vector2(680,486)
+		scroll.size=Vector2(680,app.screen_height-780)
 		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		add_child(scroll)
 		var more=app.place_label(self,app.phrase(["Scroll for all 7 levels","مرّر لعرض المستويات السبعة","Role para ver 7 níveis","Прокрутите: 7 уровней","7 seviye için kaydır"]),Rect2(20,722,680,30),21,INK)
 		more.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var content=Control.new()
 		content.custom_minimum_size=Vector2(660,880)
+		content.mouse_filter=Control.MOUSE_FILTER_PASS
 		scroll.add_child(content)
 		card_parent=content
 	for i in range(choices.size()):
@@ -65,6 +66,7 @@ func configure(owner_app: Control):
 		card.position=Vector2(4+(i%2)*330,8+floori(float(i)/2)*216) if choices.size()>4 else Vector2(24+(i%2)*344,746+floori(float(i)/2)*216)
 		card.size=Vector2(318,202) if choices.size()>4 else Vector2(328,202)
 		card.add_theme_stylebox_override("panel",surface(Color("dce5d8") if i==1 else Color("fffcf2"),20))
+		card.mouse_filter=Control.MOUSE_FILTER_PASS
 		card_parent.add_child(card)
 		var count=app.place_label(card,str(dims.x*dims.y),Rect2(12,5,304,84),64,INK)
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

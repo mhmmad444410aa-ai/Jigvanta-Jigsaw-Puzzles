@@ -35,6 +35,7 @@ var tray_size = 6
 var tray_scale:float=1.0
 var loose_ids:Array=[]
 var layout_extra:float=0.0
+var screen_height:float=1280.0
 var board_height:float=420.0
 var preview_overlay:Control
 var game_hud:Control
@@ -111,11 +112,13 @@ func w(i:int)->String: return WORDS[lang][i]
 func mount_screen(scene_resource:PackedScene):
 	var view=scene_resource.instantiate()
 	add_child(view)
+	view.size=Vector2(720,screen_height)
 	view.configure(self)
 func clear_screen():
 	var visible_size:Vector2=get_viewport_rect().size
-	layout_extra=clampf(visible_size.y-1280.0,0.0,480.0) if screen=="game" else 0.0
-	position=Vector2(maxf(0.0,(visible_size.x-720.0)*0.5),maxf(0.0,(visible_size.y-1280.0-layout_extra)*0.5))
+	screen_height=maxf(1280.0,visible_size.y)
+	layout_extra=clampf(screen_height-1280.0,0.0,480.0) if screen=="game" else 0.0
+	position=Vector2(maxf(0.0,(visible_size.x-720.0)*0.5),maxf(0.0,(visible_size.y-1280.0-layout_extra)*0.5) if screen=="game" else 0.0)
 	board_height=358.0+layout_extra*0.48
 	preview_overlay=null
 	board_clip=null
@@ -130,7 +133,7 @@ func clear_screen():
 func panel():
 	ui = VBoxContainer.new()
 	ui.position = Vector2(45,50)
-	ui.size = Vector2(630,1180)
+	ui.size = Vector2(630,screen_height-100)
 	ui.add_theme_constant_override("separation",18)
 	ui.layout_direction = Control.LAYOUT_DIRECTION_RTL if lang == "ar" else Control.LAYOUT_DIRECTION_LTR
 	add_child(ui)
@@ -453,7 +456,6 @@ func update_board_transform():
 	zoom_shift=zoom_shift.clamp(normal-limits,normal+limits)
 	board_world.position=zoom_shift-board_clip.position
 	board_world.scale=Vector2.ONE*zoom_factor
-	board_world.queue_redraw()
 	if is_instance_valid(game_hud): game_hud.update_zoom(self)
 
 func change_zoom(delta:int):
@@ -462,7 +464,9 @@ func change_zoom(delta:int):
 	var logical:Vector2=view_to_board(center)
 	zoom_factor=1.0 if delta==0 else clampf(zoom_factor+float(delta)*0.5,1.0,3.0)
 	zoom_shift=center-logical*zoom_factor
-	if zoom_factor==1.0: pan_mode=false
+	if zoom_factor==1.0:
+		pan_mode=false
+		zoom_shift=Vector2.ZERO
 	update_board_transform()
 
 func piece_polygon(x:int,y:int)->PackedVector2Array:
@@ -629,6 +633,9 @@ func hint():
 		save_game()
 		refresh()
 func refresh():
+	if not locked.is_empty() and locked.count(true)==locked.size():
+		for node in meshes: node.hide()
+		board_world.queue_redraw()
 	meter.value=locked.count(true)
 	progress.text=w(6) if locked.count(true)==locked.size() else progress_text()
 	if locked.count(true)==locked.size() and not victory_shown and not capture_mode:
@@ -673,6 +680,38 @@ func capture_frame(name:String):
 	if result != OK:
 		get_tree().quit(3)
 
+func verify_touch_scroll(scroll:ScrollContainer)->bool:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var base:Vector2=scroll.get_global_transform_with_canvas()*Vector2(scroll.size.x*0.45,scroll.size.y*0.70)
+	var touch=InputEventScreenTouch.new()
+	touch.index=0
+	touch.pressed=true
+	touch.position=base
+	scroll._input(touch)
+	var move=InputEventScreenDrag.new()
+	move.index=0
+	move.position=base-Vector2(0,180)
+	move.relative=Vector2(0,-180)
+	scroll._input(move)
+	touch.pressed=false
+	touch.position=move.position
+	scroll._input(touch)
+	await get_tree().process_frame
+	if scroll.scroll_vertical<50: return false
+	var after:int=scroll.scroll_vertical
+	touch.pressed=true
+	touch.position=base-Vector2(0,180)
+	scroll._input(touch)
+	move.position=base
+	move.relative=Vector2(0,180)
+	scroll._input(move)
+	touch.pressed=false
+	touch.position=base
+	scroll._input(touch)
+	await get_tree().process_frame
+	return scroll.scroll_vertical<after-30
+
 func capture_screens():
 	if casual_button == null or casual_panel == null or casual_primary == null:
 		push_error("Required casual UI textures missing")
@@ -696,6 +735,12 @@ func capture_screens():
 	show_home()
 	show_gallery()
 	await capture_frame("02-gallery")
+	var gallery_scroll=find_child("GalleryScroll",true,false)
+	if not is_instance_valid(gallery_scroll) or not await verify_touch_scroll(gallery_scroll):
+		push_error("Gallery touch scroll failed")
+		get_tree().quit(51)
+		return
+	await capture_frame("22-gallery-scroll")
 	difficulty()
 	await capture_frame("03-difficulty")
 	cols = 6
@@ -754,6 +799,11 @@ func capture_screens():
 	if locked.count(true) != 24:
 		get_tree().quit(6)
 		return
+	for id in range(meshes.size()):
+		if meshes[id].get_parent()!=board_world or meshes[id].position.distance_to(target(id))>0.01:
+			push_error("Completed piece position mismatch")
+			get_tree().quit(54)
+			return
 	await capture_frame("05-completed")
 	var rendered=get_viewport().get_texture().get_image()
 	var original=tex.get_image()
@@ -810,6 +860,10 @@ func capture_screens():
 	var level_scroll=find_child("ExpertScroll",true,false)
 	if is_instance_valid(level_scroll):
 		await get_tree().process_frame
+		if not await verify_touch_scroll(level_scroll):
+			push_error("Difficulty touch scroll failed")
+			get_tree().quit(52)
+			return
 		level_scroll.scroll_vertical=1000
 	await capture_frame("16-expert-difficulty")
 	for dims in [Vector2i(20,15),Vector2i(25,16),Vector2i(25,20)]:
@@ -863,6 +917,24 @@ func capture_screens():
 				get_tree().quit(42)
 				return
 			await capture_frame("21-zoom-500")
+			pan_mode=true
+			var old_shift:Vector2=zoom_shift
+			var panner=InputEventMouseButton.new()
+			panner.button_index=MOUSE_BUTTON_LEFT
+			panner.pressed=true
+			panner.position=get_global_transform_with_canvas()*board_clip.get_rect().get_center()
+			_input(panner)
+			var slide=InputEventMouseMotion.new()
+			slide.position=panner.position+Vector2(45,65)
+			_input(slide)
+			panner.pressed=false
+			panner.position=slide.position
+			_input(panner)
+			if zoom_shift.y<=old_shift.y+20 or zoom_shift.x<=old_shift.x+20:
+				push_error("Board pan failed")
+				get_tree().quit(53)
+				return
+			await capture_frame("23-board-pan")
 			var point:Vector2=target(id)
 			if view_to_board(board_to_view(point)).distance_to(point)>0.01:
 				get_tree().quit(43)
@@ -879,8 +951,8 @@ func show_credits():
 	clear_screen()
 	panel()
 	label({"en":"Photo credits","ar":"حقوق الصور","pt":"Créditos","ru":"Авторы фото","tr":"Fotoğraf kaynakları"}[lang],38)
-	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(630,900)
+	var scroll = preload("res://ui/touch_scroll.gd").new()
+	scroll.custom_minimum_size = Vector2(630,screen_height-320)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ui.add_child(scroll)
 	var list = VBoxContainer.new()
