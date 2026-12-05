@@ -30,7 +30,7 @@ func configure(owner_app: Control):
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	mode_card(Rect2(24,620,328,268),app.family_photos[0],app.phrase(["Kids","الأطفال","Crianças","Дети","Çocuklar"]),"4–12 "+app.w(7),"kids")
 	mode_card(Rect2(368,620,328,268),app.family_photos[1],app.phrase(["Family","العائلة","Família","Семья","Aile"]),"12–96 "+app.w(7),"family")
-	mode_card(Rect2(24,904,672,202),app.scenic_photos[mini(1,app.scenic_photos.size()-1)],app.phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–200 "+app.w(7),"classic")
+	mode_card(Rect2(24,904,672,202),app.scenic_photos[mini(1,app.scenic_photos.size()-1)],app.phrase(["Classic","كلاسيكي","Clássico","Классика","Klasik"]),"24–500 "+app.w(7),"classic")
 	var resume=app.place_button(self,app.w(1),Rect2(24,1124,672,82),app.restore,Color("24576d"))
 	resume.disabled=not FileAccess.file_exists(app.SAVE)
 	var credits=Button.new()

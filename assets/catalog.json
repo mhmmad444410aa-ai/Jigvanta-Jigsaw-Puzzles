@@ -94,5 +94,89 @@
     "file": "File:Kew Gardens Mediterranean Garden 04.jpg",
     "category": "garden",
     "reviewed": true
+  },
+  {
+    "id": "expert_andromeda",
+    "file": "File:Andromeda galaxy.jpg",
+    "category": "space",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_carina",
+    "file": "File:Carina Nebula Details- Pillar (2007-16-2118).jpg",
+    "category": "space",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_hubble_pillars",
+    "file": "File:HH 901 and HH 902 in the Carina nebula (captured by the Hubble Space Telescope).jpg",
+    "category": "space",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_carina_landscape",
+    "file": "File:Landscape Carina Nebula.jpg",
+    "category": "space",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_mars_dunes",
+    "file": "File:Mars Sand Dunes ESP 011812 1135.jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_desert",
+    "file": "File:Sand dunes along the Saudi Arabia-Oman border (iss069e010867).jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_sahara",
+    "file": "File:ISS-66 Sahara Desert, Algeria (2).jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_lena_delta",
+    "file": "File:Lena River Delta.jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_lena_river",
+    "file": "File:Lena River, Russia (ASTER).jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_glacier",
+    "file": "File:Astrolabe Glacier.jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_ocean_bloom",
+    "file": "File:Phytoplankton.jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
+  },
+  {
+    "id": "expert_ice_details",
+    "file": "File:Details of Glacier Ice (50299877217).jpg",
+    "category": "nature",
+    "reviewed": true,
+    "width": 2560
   }
 ]

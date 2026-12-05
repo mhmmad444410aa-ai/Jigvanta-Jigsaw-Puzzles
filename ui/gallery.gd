@@ -55,7 +55,8 @@ func configure(owner_app: Control):
 		tile.add_theme_stylebox_override("panel",surface(IVORY,22))
 		stack.add_child(tile)
 		var b=TextureButton.new()
-		b.texture_normal=load(path)
+		var thumb:String="res://art/thumbs/"+path.get_file()
+		b.texture_normal=load(thumb) if ResourceLoader.exists(thumb) else load(path)
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
 		b.position=Vector2(10,10)

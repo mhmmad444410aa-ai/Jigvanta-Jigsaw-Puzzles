@@ -34,27 +34,44 @@ func configure(owner_app: Control):
 	var choices:Array=[Vector2i(6,4),Vector2i(8,6),Vector2i(12,8),Vector2i(20,10)]
 	if app.kids_mode: choices=[Vector2i(2,2),Vector2i(3,2),Vector2i(3,3),Vector2i(4,3)]
 	elif app.play_mode=="family": choices=[Vector2i(4,3),Vector2i(6,4),Vector2i(8,6),Vector2i(12,8)]
+	if not app.kids_mode and app.play_mode=="classic": choices.append_array([Vector2i(20,15),Vector2i(25,16),Vector2i(25,20)])
 	var levels=[
 		["Easy","سهل","Fácil","Легко","Kolay"],
 		["Balanced","متوازن","Equilibrado","Средне","Dengeli"],
 		["Challenging","صعب","Difícil","Сложно","Zor"],
-		["Expert","خبير","Especialista","Эксперт","Uzman"]
+		["Expert","خبير","Especialista","Эксперт","Uzman"],
+		["Master","محترف","Mestre","Мастер","Usta"],
+		["Extreme","صعب جدًا","Extremo","Экстрим","Çok zor"],
+		["Legend","أسطوري","Lenda","Легенда","Efsane"]
 	]
+	var card_parent:Control=self
+	if choices.size()>4:
+		var scroll=ScrollContainer.new()
+		scroll.name="ExpertScroll"
+		scroll.position=Vector2(20,738)
+		scroll.size=Vector2(680,506)
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		add_child(scroll)
+		var content=Control.new()
+		content.custom_minimum_size=Vector2(660,880)
+		scroll.add_child(content)
+		card_parent=content
 	for i in range(choices.size()):
 		var dims:Vector2i=choices[i]
 		var card=Panel.new()
-		card.position=Vector2(24+(i%2)*344,746+floori(float(i)/2)*216)
-		card.size=Vector2(328,202)
+		card.position=Vector2(4+(i%2)*330,8+floori(float(i)/2)*216) if choices.size()>4 else Vector2(24+(i%2)*344,746+floori(float(i)/2)*216)
+		card.size=Vector2(318,202) if choices.size()>4 else Vector2(328,202)
 		card.add_theme_stylebox_override("panel",surface(Color("dce5d8") if i==1 else Color("fffcf2"),20))
-		add_child(card)
+		card_parent.add_child(card)
 		var count=app.place_label(card,str(dims.x*dims.y),Rect2(12,5,304,84),64,INK)
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var desc=app.place_label(card,app.w(7)+"  ·  "+app.phrase(levels[i]),Rect2(10,88,308,43),25,INK)
 		desc.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var b=app.place_button(card,app.w(0),Rect2(16,137,296,55),func(): app.cols=dims.x; app.rows=dims.y; app.start(false),Color("23864d") if i==1 else Color("24576d"))
+		var b=app.place_button(card,app.w(0),Rect2(16,137,286,55) if choices.size()>4 else Rect2(16,137,296,55),func(): app.cols=dims.x; app.rows=dims.y; app.start(false),Color("23864d") if i==1 else Color("24576d"))
 		b.add_theme_font_size_override("font_size",25)
 	var footer=app.place_label(self,app.phrase(["Relax at your own pace","العب على راحتك","Jogue no seu ritmo","Играйте в своём темпе","Kendi hızında oyna"]),Rect2(24,1176,672,76),25,INK)
 	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if choices.size()>4: footer.hide()
 
 func surface(color:Color,radius:int)->StyleBoxFlat:
 	var st=StyleBoxFlat.new()

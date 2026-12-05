@@ -32,6 +32,7 @@ var meshes: Array = []
 var drag = -1
 var tray_page = 0
 var tray_size = 6
+var tray_scale:float=1.0
 var tray_ids: Array = []
 var tray_label: Label
 var preview_on = true
@@ -281,6 +282,8 @@ func start(restoring:bool):
 	tray_ids.clear()
 	tex=load(photos[image_index]); cell=minf(600.0/cols,420.0/rows)
 	origin=Vector2((720-cols*cell)/2.0,220+(420-rows*cell)/2.0)
+	tray_scale=maxf(1.0,64.0/cell) if cols*rows>=300 else 1.0
+	if cols*rows>=300: preview_on=false
 	paths.clear(); meshes.clear()
 	if not restoring:
 		positions.clear()
@@ -387,19 +390,26 @@ func _input(e):
 		var children=get_children(); children.reverse()
 		for node in children:
 			var i=meshes.find(node)
-			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(pos-node.position,paths[i]):
-				drag=i; offset=pos-node.position; node.z_index=10; node.get_node("PieceShadow").position=Vector2(7,11); node.get_node("PieceShadow").color.a=0.43; break
+			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(node.to_local(pos),paths[i]):
+				drag=i
+				offset=node.to_local(pos)
+				node.scale=Vector2.ONE
+				node.position=pos-offset
+				node.z_index=10
+				node.get_node("PieceShadow").position=Vector2(7,11)
+				node.get_node("PieceShadow").color.a=0.43
+				break
 	if motion and drag>=0: meshes[drag].position=pos-offset
 	if release and drag>=0:
 		var i=drag; drag=-1
 		meshes[i].z_index=0
 		meshes[i].get_node("PieceShadow").position=Vector2(3,6)
 		meshes[i].get_node("PieceShadow").color.a=0.32
-		if meshes[i].position.distance_to(target(i))<cell*0.35: lock_piece(i)
+		if meshes[i].position.distance_to(target(i))<cell*(0.55 if cols*rows>=300 else 0.35): lock_piece(i)
 		else: layout_tray()
 		positions[i]=meshes[i].position; save_game(); refresh()
 func lock_piece(i:int):
-	locked[i]=true; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
+	locked[i]=true; meshes[i].scale=Vector2.ONE; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
 	var depth=meshes[i].get_node_or_null("PieceDepth")
@@ -440,6 +450,7 @@ func restore():
 	play_mode=str(d.get("mode","kids" if kids_mode else "classic"))
 	photos=family_photos.duplicate() if kids_mode else (family_photos+scenic_photos if play_mode=="family" else scenic_photos.duplicate())
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
+	if cols<2 or rows<2 or cols>25 or rows>20 or cols*rows>500: return
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
 	start(true)
 	elapsed_seconds=float(d.get("elapsed",0.0))
@@ -550,6 +561,61 @@ func capture_screens():
 		await capture_frame("14-gameplay-"+code)
 		show_victory()
 		await capture_frame("15-victory-"+code)
+	lang="en"
+	show_home()
+	open_mode("classic")
+	image_index=photos.size()-1
+	difficulty()
+	var level_scroll=find_child("ExpertScroll",true,false)
+	if is_instance_valid(level_scroll):
+		await get_tree().process_frame
+		level_scroll.scroll_vertical=1000
+	await capture_frame("16-expert-difficulty")
+	for dims in [Vector2i(20,15),Vector2i(25,16),Vector2i(25,20)]:
+		cols=dims.x
+		rows=dims.y
+		start(false)
+		var count:int=cols*rows
+		if meshes.size()!=count or tray_scale<=1.0 or tray_size>=count or preview_on:
+			push_error("Expert layout failed")
+			get_tree().quit(21)
+			return
+		for poly in paths:
+			if Geometry2D.triangulate_polygon(poly).is_empty():
+				push_error("Expert piece geometry failed")
+				get_tree().quit(22)
+				return
+		# Verify actual drag coordinate conversion and correct snapping on a visible tray piece.
+		var id:int=tray_ids[0]
+		var node:Polygon2D=meshes[id]
+		var local_center=Vector2(cell*0.5,cell*0.5)
+		var press_event=InputEventMouseButton.new()
+		press_event.button_index=MOUSE_BUTTON_LEFT
+		press_event.pressed=true
+		press_event.position=node.to_global(local_center)
+		_input(press_event)
+		if drag!=id or node.scale!=Vector2.ONE:
+			push_error("Expert drag did not start")
+			get_tree().quit(23)
+			return
+		var motion_event=InputEventMouseMotion.new()
+		motion_event.position=target(id)+local_center
+		_input(motion_event)
+		var release_event=InputEventMouseButton.new()
+		release_event.button_index=MOUSE_BUTTON_LEFT
+		release_event.pressed=false
+		release_event.position=motion_event.position
+		_input(release_event)
+		if not locked[id] or node.position.distance_to(target(id))>0.01:
+			push_error("Expert snap failed")
+			get_tree().quit(24)
+			return
+		for i in range(9): hint()
+		if locked.count(true)!=10:
+			get_tree().quit(25)
+			return
+		await capture_frame("17-expert-"+str(count))
+		print("Verified expert puzzle: ",count," pieces, drag/snap, 10 locked")
 	get_tree().quit()
 
 func show_credits():
@@ -582,8 +648,9 @@ func layout_tray():
 		edge_only=false
 		displayed=tray_ids.duplicate()
 	for id in tray_ids: meshes[id].hide()
-	var across=maxi(1,floori(620.0/(cell*1.48)))
-	var down=maxi(1,floori(310.0/(cell*1.48)))
+	var display_cell:float=cell*tray_scale
+	var across=maxi(1,floori(620.0/(display_cell*1.48)))
+	var down=maxi(1,floori(310.0/(display_cell*1.48)))
 	tray_size=across*down
 	var pages=maxi(1,ceili(float(displayed.size())/tray_size))
 	tray_page=clampi(tray_page,0,pages-1)
@@ -597,9 +664,10 @@ func layout_tray():
 			var visible_rows:int=ceili(float(count_on_page)/across)
 			var row_index:int=floori(float(slot)/across)
 			var row_count:int=mini(across,count_on_page-row_index*across)
-			var pitch:float=cell*1.48
-			var row_width:float=cell+float(row_count-1)*pitch
-			var total_height:float=cell+float(visible_rows-1)*pitch
+			var pitch:float=display_cell*1.48
+			var row_width:float=display_cell+float(row_count-1)*pitch
+			var total_height:float=display_cell+float(visible_rows-1)*pitch
+			meshes[id].scale=Vector2(tray_scale,tray_scale)
 			meshes[id].position=Vector2((720.0-row_width)*0.5+float(slot%across)*pitch,940.0-total_height*0.5+float(row_index)*pitch)
 			positions[id]=meshes[id].position
 	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)+"  •  "+str(displayed.size())+" "+w(7)
