@@ -1,0 +1,100 @@
+name: Android test APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install required Android SDK and Godot 4.4.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip fonts-noto-core libgl1
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
+          test -d "$sdk"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
+      - name: Import all actual game assets
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user Pillow
+          python3 tools/import_photos.py
+          python3 tools/import_audio.py
+          python3 tools/import_casual.py
+          python3 tools/import_finish.py
+          python3 tools/import_thumbnails.py
+          python3 -c 'import json,pathlib; p=pathlib.Path("art/photos"); c=json.loads((p/"credits.json").read_text()); assert len(c)==28; assert all((p/(x["id"]+".jpg")).stat().st_size>0 for x in c)'
+      - name: Configure debug signing and export tools
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      - name: Export installable Android APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          godot --headless --editor --import --path . --quit
+          godot --headless --path . --export-debug Android "$PWD/dist/Jigvanta-test.apk"
+          test -s dist/Jigvanta-test.apk
+      - name: Verify APK signature, package and native libraries
+        run: |
+          set -euo pipefail
+          apk=dist/Jigvanta-test.apk
+          tools="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee dist/signature.txt
+          "$tools/aapt" dump badging "$apk" > dist/package.txt
+          grep -F "package: name='com.mhmmad.jigvanta'" dist/package.txt
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/Jigvanta-test.apk') as z:
+              names=set(z.namelist())
+              assert z.testzip() is None
+              assert any(x.startswith('lib/arm64-v8a/') and x.endswith('.so') for x in names)
+              assert any(x.startswith('lib/armeabi-v7a/') and x.endswith('.so') for x in names)
+              assert 'assets/art/photos/credits.json' in names, 'Missing photo catalog'
+          PY
+          (cd dist && sha256sum Jigvanta-test.apk > SHA256SUMS.txt)
+          ls -lh "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jigvanta-Android-APK
+          path: |
+            dist/Jigvanta-test.apk
+            dist/SHA256SUMS.txt
+            dist/signature.txt
+            dist/package.txt
+          if-no-files-found: error
+          retention-days: 30
