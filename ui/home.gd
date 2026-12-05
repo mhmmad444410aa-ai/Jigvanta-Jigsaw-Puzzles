@@ -17,7 +17,10 @@ func configure(owner_app: Control):
 	brand.add_theme_color_override("font_shadow_color",Color("152923"))
 	brand.add_theme_constant_override("shadow_offset_y",3)
 	app.place_label(header,app.phrase(["JIGSAW PUZZLES","ألغاز تركيب الصور","QUEBRA-CABEÇAS","ПАЗЛЫ","YAPBOZLAR"]),Rect2(143,91,414,32),20,Color("e3c69d"))
-	app.place_button(header,"⚙",Rect2(610,39,78,72),app.show_languages,Color("24576d"))
+	var settings=app.place_button(header,"",Rect2(610,39,78,72),app.show_languages,Color("24576d"))
+	settings.icon=preload("res://art/ui/settings.svg")
+	settings.expand_icon=true
+	settings.add_theme_constant_override("icon_max_width",42)
 	var hero=surface(self,Rect2(24,164,672,378),Color("243b35"),26)
 	var date=Time.get_date_dict_from_system()
 	var daily_index:int=(int(date.year)*372+int(date.month)*31+int(date.day))%app.scenic_photos.size()

@@ -47,6 +47,7 @@ jobs:
           mkdir -p screenshots
           timeout 360 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --audio-driver Dummy --rendering-method gl_compatibility --resolution 720x1280 -- --capture
           for code in ar pt ru tr; do for screen in 13-gallery 14-gameplay 15-victory; do test -s screenshots/$screen-$code.png; done; done
+          for f in 18-free-placement 19-reference; do test -s screenshots/$f.png; done
           for f in 16-expert-difficulty 17-expert-300 17-expert-400 17-expert-500; do test -s screenshots/$f.png; done
           for f in 12-victory-three-stars 12-victory-two-stars; do test -s screenshots/$f.png; done
           for f in 01-home 02-gallery 03-difficulty 04-gameplay 05-completed 06-family-gallery 07-family-difficulty 08-family-gameplay 09-victory 10-home-ar 10-home-pt 10-home-ru 10-home-tr 11-difficulty-ar 11-difficulty-pt 11-difficulty-ru 11-difficulty-tr; do test -s screenshots/$f.png; done

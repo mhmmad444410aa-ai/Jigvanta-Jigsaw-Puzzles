@@ -68,8 +68,8 @@ func configure(owner_app: Control):
 		app.place_label(tile,category,Rect2(22,300,470,47),34,INK)
 		var details:String=app.phrase(["Puzzle","لغز","Puzzle","Пазл","Yapboz"])+"  "+str(i+1)
 		app.place_label(tile,details,Rect2(22,346,470,34),22,Color("76603f"))
-		var choose=app.place_button(tile,"›",Rect2(534,311,82,64),func(): app.image_index=i; app.difficulty(),Color("23864d"))
-		choose.add_theme_font_size_override("font_size",42)
+		var choose=app.place_button(tile,app.w(0),Rect2(502,311,122,64),func(): app.image_index=i; app.difficulty(),Color("23864d"))
+		choose.add_theme_font_size_override("font_size",24)
 
 func category_for(path:String)->String:
 	var id:String=path.get_file().get_basename()

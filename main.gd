@@ -33,6 +33,13 @@ var drag = -1
 var tray_page = 0
 var tray_size = 6
 var tray_scale:float=1.0
+var loose_ids:Array=[]
+var layout_extra:float=0.0
+var board_height:float=420.0
+var preview_overlay:Control
+var game_hud:Control
+var saved_board_origin=Vector2.ZERO
+var saved_cell:float=0.0
 var tray_ids: Array = []
 var tray_label: Label
 var preview_on = true
@@ -95,6 +102,11 @@ func mount_screen(scene_resource:PackedScene):
 	add_child(view)
 	view.configure(self)
 func clear_screen():
+	var visible_size:Vector2=get_viewport_rect().size
+	layout_extra=clampf(visible_size.y-1280.0,0.0,480.0) if screen=="game" else 0.0
+	position=Vector2(maxf(0.0,(visible_size.x-720.0)*0.5),maxf(0.0,(visible_size.y-1280.0-layout_extra)*0.5))
+	board_height=420.0+layout_extra*0.48
+	preview_overlay=null
 	drag = -1
 	active_touch = -1
 	for child in get_children():
@@ -126,38 +138,28 @@ func install_skin():
 	theme=ui_skin
 	var wood_path="res://art/external_ui/wood.jpg"
 	wood_texture=load(wood_path) if ResourceLoader.exists(wood_path) else preload("res://art/ui/wood.svg")
-func style_button(b:Button, accent:Color):
-	var primary=accent.g>accent.b
-	var base=Color("bd7825") if primary else Color("203e65")
-	var ink=Color("fff7df")
-	b.add_theme_font_size_override("font_size",28)
+func style_button(b:Button,accent:Color):
+	var primary:bool=accent.g>accent.b
+	var base=Color("d9ae67") if primary else Color("345448")
+	var ink=Color("21392f") if primary else Color("fff8e9")
+	b.add_theme_font_size_override("font_size",30)
 	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		b.add_theme_color_override(key,ink)
-	b.add_theme_color_override("font_disabled_color",Color("b6bcc9"))
-	b.add_theme_color_override("font_outline_color",Color("17233b"))
-	b.add_theme_constant_override("outline_size",3)
+	b.add_theme_color_override("font_disabled_color",Color("b1b9ae"))
+	b.add_theme_constant_override("outline_size",0)
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var st=StyleBoxFlat.new()
-		st.bg_color=base.lightened(0.14) if state=="hover" else (base.darkened(0.18) if state=="pressed" else base)
-		if state=="disabled": st.bg_color=Color("455268")
-		st.set_corner_radius_all(18)
-		st.set_border_width_all(3)
-		st.border_color=Color("f2ce82") if state!="disabled" else Color("62718a")
-		st.border_width_bottom=6
-		st.shadow_color=Color(0.02,0.06,0.12,0.48)
-		st.shadow_size=6 if state!="pressed" else 0
-		st.shadow_offset=Vector2(0,5)
+		st.bg_color=base.lightened(0.09) if state=="hover" else (base.darkened(0.16) if state=="pressed" else base)
+		if state=="disabled": st.bg_color=Color("65776b")
+		st.set_corner_radius_all(14)
+		st.set_border_width_all(2)
+		st.border_color=Color("9a733f") if primary else Color("597768")
+		if state=="focus": st.border_color=Color("fff1c7")
+		st.shadow_color=Color(0.10,0.15,0.11,0.20)
+		st.shadow_size=4 if state=="normal" else 0
+		st.shadow_offset=Vector2(0,3)
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: st.set_content_margin(side,5)
 		b.add_theme_stylebox_override(state,st)
-		var file="res://art/casual/primary.png" if primary else "res://art/casual/button.png"
-		if ResourceLoader.exists(file) and state!="disabled":
-			var skin=StyleBoxTexture.new()
-			skin.texture=load(file)
-			var margin=minf(18.0,minf(skin.texture.get_width(),skin.texture.get_height())/3.0)
-			for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
-				skin.set_texture_margin(side,margin)
-				skin.set_content_margin(side,10)
-			skin.modulate_color=Color(0.72,0.72,0.72) if state=="pressed" else (Color(1.05,1.05,1.05) if state=="hover" else Color.WHITE)
-			b.add_theme_stylebox_override(state,skin)
 func button(s:String, action:Callable):
 	var b = Button.new()
 	b.text = s
@@ -209,6 +211,7 @@ func place_button(parent:Control,value:String,rect:Rect2,action:Callable,accent:
 	b.pressed.connect(action)
 	return b
 func show_home():
+	if screen=="game" and not victory_shown: save_game()
 	kids_mode=false
 	play_mode="classic"
 	collection_filter="all"
@@ -260,8 +263,9 @@ func light_surface(parent:Control,rect:Rect2):
 	parent.add_child(p)
 	return p
 func populate_header(root:Control,title:String,back:Callable):
-	place_button(root,"‹",Rect2(24,24,76,76),back,Color("24576d"))
-	var heading=place_label(root,title,Rect2(112,22,580,80),39,Color("f8f2df"))
+	var back_button=place_button(root,phrase(["Back","رجوع","Voltar","Назад","Geri"]),Rect2(20,24,126,68),back,Color("24576d"))
+	back_button.add_theme_font_size_override("font_size",24)
+	var heading=place_label(root,title,Rect2(154,22,546,80),34,Color("f8f2df"))
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 func show_gallery():
 	screen="gallery"
@@ -280,14 +284,15 @@ func start(restoring:bool):
 	tray_page=0
 	preview_on=true
 	tray_ids.clear()
-	tex=load(photos[image_index]); cell=minf(600.0/cols,420.0/rows)
-	origin=Vector2((720-cols*cell)/2.0,220+(420-rows*cell)/2.0)
+	tex=load(photos[image_index]); cell=minf(636.0/cols,board_height/rows)
+	origin=Vector2((720-cols*cell)/2.0,220+(board_height-rows*cell)/2.0)
 	tray_scale=maxf(1.0,64.0/cell) if cols*rows>=300 else 1.0
 	if cols*rows>=300: preview_on=false
 	paths.clear(); meshes.clear()
 	if not restoring:
 		positions.clear()
 		locked.clear()
+		loose_ids.clear()
 	for y in range(rows):
 		for x in range(cols):
 			var poly = piece_polygon(x,y)
@@ -296,12 +301,12 @@ func start(restoring:bool):
 			for p in poly: uv.append((p+Vector2(x,y)*cell)/Vector2(cols*cell,rows*cell)*tex.get_size())
 			var node=Polygon2D.new(); node.polygon=poly; node.uv=uv; node.texture=tex
 			node.antialiased=true
-			var depth_px:float=clampf(cell*0.035,1.5,5.0)
+			var depth_px:float=clampf(cell*0.025,0.8,3.0)
 			var shadow=Polygon2D.new()
 			shadow.polygon=poly
 			shadow.antialiased=true
 			shadow.color=Color(0.12,0.08,0.045,0.32)
-			shadow.position=Vector2(3,6)
+			shadow.position=Vector2(2,3)
 			shadow.show_behind_parent=true
 			shadow.name="PieceShadow"
 			var ambient=Polygon2D.new()
@@ -328,7 +333,14 @@ func start(restoring:bool):
 			positions[y*cols+x]=node.position
 			var line=Line2D.new(); line.points=poly; line.closed=true; line.width=clampf(cell*0.012,0.65,1.6); line.antialiased=true; line.default_color=Color(0.18,0.12,0.08,0.66); node.add_child(line)
 			var bevel=Line2D.new(); bevel.points=poly; bevel.closed=true; bevel.width=clampf(cell*0.009,0.55,1.2); bevel.antialiased=true; bevel.position=Vector2(0,-0.7); bevel.default_color=Color(1,0.97,0.87,0.62); node.add_child(bevel)
-			if not locked[y*cols+x]: tray_ids.append(y*cols+x)
+			if not locked[y*cols+x]:
+				var id:int=y*cols+x
+				if restoring and loose_ids.has(id):
+					if saved_cell>0.0:
+						node.position=origin+(node.position-saved_board_origin)*cell/saved_cell
+					node.z_index=2
+					positions[id]=node.position
+				else: tray_ids.append(id)
 			else:
 				node.position=target(y*cols+x)
 				shadow.hide()
@@ -336,6 +348,7 @@ func start(restoring:bool):
 	if not restoring: tray_ids.shuffle()
 	var hud=preload("res://ui/gameplay.tscn").instantiate()
 	add_child(hud)
+	game_hud=hud
 	hud.configure(self)
 	progress=hud.progress
 	elapsed_label=hud.elapsed
@@ -344,7 +357,7 @@ func start(restoring:bool):
 	hud.home_requested.connect(show_home)
 	hud.hint_requested.connect(hint)
 	hud.page_requested.connect(func(delta:int): tray_page=maxi(0,tray_page+delta); layout_tray())
-	hud.preview_requested.connect(func(): preview_on=not preview_on; queue_redraw())
+	hud.preview_requested.connect(show_reference)
 	hud.edges_requested.connect(func(): edge_only=not edge_only; tray_page=0; layout_tray())
 	hud.shuffle_requested.connect(func(): tray_ids.shuffle(); layout_tray())
 	layout_tray()
@@ -371,45 +384,105 @@ func _draw():
 	BoardSkin.paint(self,self)
 
 func _input(e):
-	if screen!="game": return
-	var press=false; var release=false; var motion=false; var pos=Vector2.ZERO
-	if e is InputEventScreenTouch:
-		if e.pressed:
-			if active_touch!=-1: return
-			active_touch=e.index
-		elif active_touch!=e.index: return
-		else: active_touch=-1
-		press=e.pressed; release=not e.pressed; pos=e.position
-	elif e is InputEventScreenDrag:
-		if e.index!=active_touch: return
-		motion=true; pos=e.position
-	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT: press=e.pressed; release=not e.pressed; pos=e.position
-	elif e is InputEventMouseMotion: motion=true; pos=e.position
+	if screen!="game" or is_instance_valid(preview_overlay): return
+	# Use the native mouse event OR its single touch-emulated equivalent, never both.
+	var press=false
+	var release=false
+	var motion=false
+	var pos=Vector2.ZERO
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		press=e.pressed
+		release=not e.pressed
+		pos=get_global_transform_with_canvas().affine_inverse()*e.position
+	elif e is InputEventMouseMotion:
+		motion=true
+		pos=get_global_transform_with_canvas().affine_inverse()*e.position
 	else: return
-	if press and pos.y>200 and pos.y<1120:
-		var children=get_children(); children.reverse()
-		for node in children:
-			var i=meshes.find(node)
-			if i>=0 and node.visible and not locked[i] and Geometry2D.is_point_in_polygon(node.to_local(pos),paths[i]):
-				drag=i
-				offset=node.to_local(pos)
-				node.scale=Vector2.ONE
-				node.position=pos-offset
-				node.z_index=10
-				node.get_node("PieceShadow").position=Vector2(7,11)
-				node.get_node("PieceShadow").color.a=0.43
-				break
-	if motion and drag>=0: meshes[drag].position=pos-offset
+	if press and pos.y>200 and pos.y<1120+layout_extra:
+		var candidates:Array=[]
+		for id in loose_ids: candidates.append(id)
+		candidates.reverse()
+		for id in tray_ids: candidates.append(id)
+		for id in candidates:
+			var node:Polygon2D=meshes[id]
+			if not node.visible or locked[id]: continue
+			var local:Vector2=(pos-node.position)/node.scale
+			if not Geometry2D.is_point_in_polygon(local,paths[id]) and not Rect2(Vector2(-3,-3),Vector2(cell+6,cell+6)).has_point(local): continue
+			drag=id
+			offset=local
+			node.scale=Vector2.ONE
+			node.position=pos-offset
+			node.z_index=10
+			node.get_node("PieceShadow").position=Vector2(4,6)
+			node.get_node("PieceShadow").color.a=0.40
+			get_viewport().set_input_as_handled()
+			break
+	if motion and drag>=0:
+		meshes[drag].position=pos-offset
+		get_viewport().set_input_as_handled()
 	if release and drag>=0:
-		var i=drag; drag=-1
-		meshes[i].z_index=0
-		meshes[i].get_node("PieceShadow").position=Vector2(3,6)
-		meshes[i].get_node("PieceShadow").color.a=0.32
-		if meshes[i].position.distance_to(target(i))<cell*(0.55 if cols*rows>=300 else 0.35): lock_piece(i)
-		else: layout_tray()
-		positions[i]=meshes[i].position; save_game(); refresh()
+		var id:int=drag
+		drag=-1
+		var node:Polygon2D=meshes[id]
+		node.position=pos-offset
+		node.get_node("PieceShadow").position=Vector2(2,3)
+		node.get_node("PieceShadow").color.a=0.32
+		if node.position.distance_to(target(id))<cell*0.52:
+			lock_piece(id)
+		elif Rect2(origin,Vector2(cols,rows)*cell).grow(cell*0.30).has_point(node.position+Vector2.ONE*cell*0.5):
+			tray_ids.erase(id)
+			loose_ids.erase(id)
+			loose_ids.append(id)
+			node.z_index=2
+			node.position=node.position.clamp(origin-Vector2.ONE*cell*0.15,origin+Vector2(cols-1,rows-1)*cell+Vector2.ONE*cell*0.15)
+			node.visible=true
+			move_child(node,get_child_count()-1)
+			layout_tray()
+		else:
+			loose_ids.erase(id)
+			if not tray_ids.has(id): tray_ids.append(id)
+			node.z_index=0
+			tray_page=maxi(0,floori(float(tray_ids.find(id))/maxi(1,tray_size)))
+			layout_tray()
+		positions[id]=node.position
+		save_game()
+		refresh()
+		get_viewport().set_input_as_handled()
+
+func show_reference():
+	if is_instance_valid(preview_overlay): return
+	preview_overlay=Control.new()
+	preview_overlay.size=Vector2(720,1280+layout_extra)
+	preview_overlay.z_index=30
+	preview_overlay.mouse_filter=Control.MOUSE_FILTER_STOP
+	add_child(preview_overlay)
+	var shade=ColorRect.new()
+	shade.color=Color(0.07,0.13,0.10,0.94)
+	shade.size=preview_overlay.size
+	preview_overlay.add_child(shade)
+	var heading=place_label(preview_overlay,phrase(["Reference image","الصورة المرجعية","Imagem de referência","Образец","Örnek resim"]),Rect2(20,55,680,70),38,Color("fff5df"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var pic=TextureRect.new()
+	pic.texture=tex
+	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.position=Vector2(24,145)
+	pic.size=Vector2(672,730+layout_extra)
+	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	preview_overlay.add_child(pic)
+	var toggle=place_button(preview_overlay,phrase(["Board guide","دليل اللوحة","Guia do tabuleiro","Подсказка на поле","Tahta kılavuzu"])+": "+("✓" if preview_on else "×"),Rect2(24,920+layout_extra,672,90),func(): preview_on=not preview_on; queue_redraw(); preview_overlay.queue_free(); preview_overlay=null,Color("24576d"))
+	toggle.add_theme_font_size_override("font_size",29)
+	place_button(preview_overlay,phrase(["Continue puzzle","متابعة اللغز","Continuar","Продолжить","Devam et"]),Rect2(24,1030+layout_extra,672,96),func(): preview_overlay.queue_free(); preview_overlay=null,Color("23864d"))
+
+func progress_text()->String:
+	var done:int=locked.count(true)
+	var total:int=locked.size()
+	if lang=="ar": return str(done)+" من "+str(total)+" قطعة"
+	return str(done)+" / "+str(total)+" "+w(7)
+
 func lock_piece(i:int):
-	locked[i]=true; meshes[i].scale=Vector2.ONE; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
+	loose_ids.erase(i)
+	locked[i]=true; meshes[i].z_index=0; meshes[i].scale=Vector2.ONE; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
 	var depth=meshes[i].get_node_or_null("PieceDepth")
@@ -430,7 +503,7 @@ func hint():
 		refresh()
 func refresh():
 	meter.value=locked.count(true)
-	progress.text=w(6) if locked.count(true)==locked.size() else str(locked.count(true))+" / "+str(locked.size())+" "+w(7)
+	progress.text=w(6) if locked.count(true)==locked.size() else progress_text()
 	if locked.count(true)==locked.size() and not victory_shown and not capture_mode:
 		victory_shown=true
 		register_completion()
@@ -440,7 +513,7 @@ func save_game():
 	var p=[]
 	for v in positions: p.append([v.x,v.y])
 	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode,"mode":play_mode,"elapsed":elapsed_seconds,"hints":hints_used}))
+	if f: f.store_string(JSON.stringify({"cols":cols,"rows":rows,"image":image_index,"positions":p,"locked":locked,"kids":kids_mode,"mode":play_mode,"elapsed":elapsed_seconds,"hints":hints_used,"loose":loose_ids,"board_origin":[origin.x,origin.y],"cell":cell}))
 func restore():
 	var f=FileAccess.open(SAVE,FileAccess.READ)
 	if not f: return
@@ -452,9 +525,14 @@ func restore():
 	cols=int(d.get("cols",4)); rows=int(d.get("rows",3)); image_index=int(d.get("image",0)); positions=d.get("positions",[]); locked=d.get("locked",[])
 	if cols<2 or rows<2 or cols>25 or rows>20 or cols*rows>500: return
 	if positions.size()!=cols*rows or locked.size()!=cols*rows or image_index<0 or image_index>=photos.size(): return
+	loose_ids=d.get("loose",[])
+	var old_origin:Array=d.get("board_origin",[0.0,0.0])
+	saved_board_origin=Vector2(float(old_origin[0]),float(old_origin[1]))
+	saved_cell=float(d.get("cell",0.0))
 	start(true)
 	elapsed_seconds=float(d.get("elapsed",0.0))
 	hints_used=int(d.get("hints",0))
+	save_game()
 
 func capture_frame(name:String):
 	await get_tree().process_frame
@@ -508,6 +586,31 @@ func capture_screens():
 		get_tree().quit(5)
 		return
 	await capture_frame("04-gameplay")
+	var loose_id:int=tray_ids[0]
+	var piece:Polygon2D=meshes[loose_id]
+	var centre=Vector2.ONE*cell*0.5
+	var from:Vector2=piece.to_global(centre)
+	var wrong_target:Vector2=target((loose_id+2)%meshes.size())+centre
+	var pe=InputEventMouseButton.new()
+	pe.button_index=MOUSE_BUTTON_LEFT
+	pe.pressed=true
+	pe.position=from
+	_input(pe)
+	var me=InputEventMouseMotion.new()
+	me.position=wrong_target
+	_input(me)
+	pe.pressed=false
+	pe.position=wrong_target
+	_input(pe)
+	if not loose_ids.has(loose_id) or tray_ids.has(loose_id) or locked[loose_id]:
+		push_error("Free placement regression")
+		get_tree().quit(31)
+		return
+	await capture_frame("18-free-placement")
+	show_reference()
+	await capture_frame("19-reference")
+	preview_overlay.free()
+	preview_overlay=null
 	for i in range(16):
 		hint()
 	if locked.count(true) != 24:
@@ -650,7 +753,7 @@ func layout_tray():
 	for id in tray_ids: meshes[id].hide()
 	var display_cell:float=cell*tray_scale
 	var across=maxi(1,floori(620.0/(display_cell*1.48)))
-	var down=maxi(1,floori(310.0/(display_cell*1.48)))
+	var down=maxi(1,floori((310.0+layout_extra*0.52)/(display_cell*1.48)))
 	tray_size=across*down
 	var pages=maxi(1,ceili(float(displayed.size())/tray_size))
 	tray_page=clampi(tray_page,0,pages-1)
@@ -668,9 +771,11 @@ func layout_tray():
 			var row_width:float=display_cell+float(row_count-1)*pitch
 			var total_height:float=display_cell+float(visible_rows-1)*pitch
 			meshes[id].scale=Vector2(tray_scale,tray_scale)
-			meshes[id].position=Vector2((720.0-row_width)*0.5+float(slot%across)*pitch,940.0-total_height*0.5+float(row_index)*pitch)
+			meshes[id].position=Vector2((720.0-row_width)*0.5+float(slot%across)*pitch,940.0+layout_extra*0.74-total_height*0.5+float(row_index)*pitch)
 			positions[id]=meshes[id].position
-	if is_instance_valid(tray_label): tray_label.text=str(tray_page+1)+" / "+str(pages)+"  •  "+str(displayed.size())+" "+w(7)
+	if is_instance_valid(tray_label):
+		tray_label.text=phrase(["Page","صفحة","Página","Страница","Sayfa"])+" "+str(tray_page+1)+(" من " if lang=="ar" else " / ")+str(pages)+"  •  "+str(displayed.size())+" "+w(7)
+	if is_instance_valid(game_hud): game_hud.update_state(self,pages)
 
 func show_victory():
 	screen="victory"
@@ -681,10 +786,14 @@ func is_edge(id:int)->bool:
 	var y=floori(float(id)/cols)
 	return x==0 or y==0 or x==cols-1 or y==rows-1
 func _process(delta:float):
-	if screen=="game" and not victory_shown and is_instance_valid(elapsed_label):
+	if screen=="game" and not victory_shown and not is_instance_valid(preview_overlay) and is_instance_valid(elapsed_label):
 		elapsed_seconds+=delta
 		var seconds=int(elapsed_seconds)
 		elapsed_label.text="%02d:%02d" % [seconds/60,seconds%60]
+
+func _notification(what:int):
+	if what==NOTIFICATION_APPLICATION_PAUSED and screen=="game" and not victory_shown:
+		save_game()
 
 func play_effect(kind:String):
 	if not sound_enabled or capture_mode: return

@@ -47,11 +47,14 @@ func configure(owner_app: Control):
 	var card_parent:Control=self
 	if choices.size()>4:
 		var scroll=ScrollContainer.new()
+		scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 		scroll.name="ExpertScroll"
-		scroll.position=Vector2(20,738)
-		scroll.size=Vector2(680,506)
+		scroll.position=Vector2(20,752)
+		scroll.size=Vector2(680,486)
 		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		add_child(scroll)
+		var more=app.place_label(self,app.phrase(["Scroll for all 7 levels","مرّر لعرض المستويات السبعة","Role para ver 7 níveis","Прокрутите: 7 уровней","7 seviye için kaydır"]),Rect2(20,722,680,30),21,INK)
+		more.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var content=Control.new()
 		content.custom_minimum_size=Vector2(660,880)
 		scroll.add_child(content)

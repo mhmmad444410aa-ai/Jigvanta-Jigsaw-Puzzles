@@ -23,23 +23,27 @@ static func frame(canvas:CanvasItem,rect:Rect2,wood:Texture2D,tray:bool):
 	canvas.draw_line(inset.end-Vector2(0,inset.size.y),inset.end,Color("e9c28c"),2,true)
 
 static func paint(canvas:CanvasItem,app:Control):
+	var viewport_size:Vector2=app.get_viewport_rect().size
+	var extent=Rect2(-app.position,viewport_size)
+	canvas.draw_rect(extent,Color("eee5d3") if app.screen in ["home","gallery","difficulty","victory","game"] else Color("243b35"))
 	if app.screen!="game":
+		if app.screen in ["home","gallery","difficulty","victory"]: canvas.draw_rect(Rect2(-app.position,Vector2(viewport_size.x,app.position.y+116)),Color("243b35"))
 		for y in range(0,1280,8):
 			canvas.draw_rect(Rect2(0,y,720,8),Color("63776a").lerp(Color("263d35"),float(y)/1280.0))
 		return
-	for y in range(0,1280,8):
+	for y in range(0,1280+int(app.layout_extra),8):
 		canvas.draw_rect(Rect2(0,y,720,8),Color("f1e9d8").lerp(Color("d8c7a9"),float(y)/1280.0))
 	canvas.draw_rect(Rect2(0,0,720,192),Color("243b35"))
 	canvas.draw_rect(Rect2(0,190,720,2),Color("c6a16b"))
 	var area=Rect2(app.origin,Vector2(app.cols,app.rows)*app.cell)
 	frame(canvas,area.grow(19),app.wood_texture,false)
 	canvas.draw_texture_rect(app.wood_texture,area,false,Color("f0d9b7"))
-	if app.preview_on: canvas.draw_texture_rect(app.tex,area,false,Color(1,1,1,0.20))
+	if app.preview_on: canvas.draw_texture_rect(app.tex,area,false,Color(1,1,1,0.48))
 	for i in range(app.paths.size()):
 		var p=PackedVector2Array()
 		for v in app.paths[i]: p.append(v+app.target(i))
 		p.append(p[0])
-		canvas.draw_polyline(p,Color(0.32,0.24,0.17,0.65),0.9,true)
-	frame(canvas,Rect2(24,756,672,368),app.wood_texture,true)
-	canvas.draw_texture_rect(app.wood_texture,Rect2(40,772,640,336),false,Color("967c61"))
-	canvas.draw_rect(Rect2(40,772,640,336),Color(0.17,0.24,0.19,0.22))
+		canvas.draw_polyline(p,Color(0.32,0.24,0.17,0.42),0.65,true)
+	frame(canvas,Rect2(24,756+app.layout_extra*0.48,672,368+app.layout_extra*0.52),app.wood_texture,true)
+	canvas.draw_texture_rect(app.wood_texture,Rect2(40,772+app.layout_extra*0.48,640,336+app.layout_extra*0.52),false,Color("c8ac87"))
+	canvas.draw_rect(Rect2(40,772+app.layout_extra*0.48,640,336+app.layout_extra*0.52),Color(0.17,0.24,0.19,0.08))
