@@ -95,8 +95,8 @@ jobs:
           set -euo pipefail
           if [ -z "$KEY_B64" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_ALIAS_PASS" ]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Permanent signing key not configured. Unsigned candidate is not publishable."
-            exit 0
+            echo "::error::Permanent signing secrets are missing. Release blocked."
+            exit 1
           fi
           umask 077
           key="$RUNNER_TEMP/jigvanta-release.jks"
@@ -106,6 +106,7 @@ jobs:
           "$sdk/zipalign" -p -f 4 dist/Jigvanta-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           "$sdk/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEY_PASS --key-pass env:KEY_ALIAS_PASS --out dist/Jigvanta-release.apk "$RUNNER_TEMP/aligned.apk"
           "$sdk/apksigner" verify --verbose --print-certs dist/Jigvanta-release.apk | tee dist/signature.txt
+          grep -Fi "Signer #1 certificate SHA-256 digest: 429697e8131f34b98994a548dbf77ad163c2dd299db70225d402fedd26664fd1" dist/signature.txt
           "$sdk/zipalign" -c -p 4 dist/Jigvanta-release.apk
           (cd dist && sha256sum Jigvanta-release.apk > SHA256SUMS.txt)
           echo "signed=true" >> "$GITHUB_OUTPUT"
