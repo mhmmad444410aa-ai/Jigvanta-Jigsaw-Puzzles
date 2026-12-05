@@ -123,6 +123,7 @@ func clear_screen():
 	preview_overlay=null
 	board_clip=null
 	board_world=null
+	game_hud=null
 	pan_active=false
 	drag = -1
 	active_touch = -1
@@ -688,27 +689,27 @@ func verify_touch_scroll(scroll:ScrollContainer)->bool:
 	touch.index=0
 	touch.pressed=true
 	touch.position=base
-	scroll._input(touch)
+	get_viewport().push_input(touch, true)
 	var move=InputEventScreenDrag.new()
 	move.index=0
 	move.position=base-Vector2(0,180)
 	move.relative=Vector2(0,-180)
-	scroll._input(move)
+	get_viewport().push_input(move, true)
 	touch.pressed=false
 	touch.position=move.position
-	scroll._input(touch)
+	get_viewport().push_input(touch, true)
 	await get_tree().process_frame
 	if scroll.scroll_vertical<50: return false
 	var after:int=scroll.scroll_vertical
 	touch.pressed=true
 	touch.position=base-Vector2(0,180)
-	scroll._input(touch)
+	get_viewport().push_input(touch, true)
 	move.position=base
 	move.relative=Vector2(0,180)
-	scroll._input(move)
+	get_viewport().push_input(move, true)
 	touch.pressed=false
 	touch.position=base
-	scroll._input(touch)
+	get_viewport().push_input(touch, true)
 	await get_tree().process_frame
 	return scroll.scroll_vertical<after-30
 
@@ -722,8 +723,18 @@ func capture_screens():
 	seed(12345)
 	show_home()
 	await capture_frame("01-home")
+	var home_scroll=find_child("HomeScroll",true,false)
+	if not is_instance_valid(home_scroll) or not await verify_touch_scroll(home_scroll):
+		push_error("Home touch scroll failed")
+		get_tree().quit(57)
+		return
 	show_languages()
 	await capture_frame("20-settings-en")
+	var settings_scroll=find_child("SettingsScroll",true,false)
+	if not is_instance_valid(settings_scroll) or not await verify_touch_scroll(settings_scroll):
+		push_error("Settings touch scroll failed")
+		get_tree().quit(58)
+		return
 	if find_child("SettingsSound",true,false)==null or find_child("SettingsBack",true,false)==null:
 		push_error("Settings controls missing")
 		get_tree().quit(41)
@@ -805,17 +816,51 @@ func capture_screens():
 			get_tree().quit(54)
 			return
 	await capture_frame("05-completed")
-	var rendered=get_viewport().get_texture().get_image()
-	var original=tex.get_image()
-	var good=0
+	# Check every UV against the intended location in the cropped texture.
+	for id in range(meshes.size()):
+		var node:Polygon2D=meshes[id]
+		if node.uv.size()!=paths[id].size() or node.texture!=tex:
+			push_error("Completed texture/UV missing")
+			get_tree().quit(55)
+			return
+		var grid=Vector2(id%cols,floori(float(id)/cols))
+		for j in range(node.uv.size()):
+			var expected:Vector2=(paths[id][j]+grid*cell)/Vector2(cols*cell,rows*cell)*tex.get_size()
+			if node.uv[j].distance_to(expected)>0.1:
+				push_error("Completed UV mapping mismatch")
+				get_tree().quit(56)
+				return
+	var rendered:Image=get_viewport().get_texture().get_image()
+	# Independent GPU-rendered reference: same viewport color pipeline and exact board rectangle.
+	var reference=TextureRect.new()
+	reference.texture=tex
+	reference.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	reference.stretch_mode=TextureRect.STRETCH_SCALE
+	reference.position=origin
+	reference.size=Vector2(cols,rows)*cell
+	reference.z_index=25
+	reference.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(reference)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var expected_render:Image=get_viewport().get_texture().get_image()
+	reference.free()
+	var good:int=0
+	var original:Image=tex.get_image()
+	var cpu_good:int=0
 	for y in range(4):
 		for x in range(6):
 			var uv=Vector2((x+0.5)/6.0,(y+0.5)/4.0)
-			var a=rendered.get_pixelv(Vector2i(origin+uv*Vector2(cols,rows)*cell))
-			var b=original.get_pixelv(Vector2i(uv*Vector2(original.get_size())))
-			if absf(a.r-b.r)+absf(a.g-b.g)+absf(a.b-b.b)<0.25: good+=1
+			var point=Vector2i(get_global_transform_with_canvas()*(origin+uv*Vector2(cols,rows)*cell))
+			var actual:Color=rendered.get_pixelv(point)
+			var expected:Color=expected_render.get_pixelv(point)
+			var cpu:Color=original.get_pixelv(Vector2i(uv*Vector2(original.get_size())))
+			if absf(actual.r-expected.r)+absf(actual.g-expected.g)+absf(actual.b-expected.b)<0.12: good+=1
+			if absf(actual.r-cpu.r)+absf(actual.g-cpu.g)+absf(actual.b-cpu.b)<0.25: cpu_good+=1
+	print("Completed visual comparison GPU: ",good,"/24; source CPU diagnostic: ",cpu_good,"/24")
 	if good<22:
-		push_error("Completed puzzle visual comparison failed: "+str(good))
+		push_error("Completed GPU visual comparison failed: "+str(good))
 		get_tree().quit(9)
 		return
 	show_victory()

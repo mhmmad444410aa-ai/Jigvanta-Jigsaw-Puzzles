@@ -1,0 +1,131 @@
+name: Android Release candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+      - name: Install required Android SDK and Godot 4.4.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip fonts-noto-core libgl1 xvfb libgl1-mesa-dri
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK setup failed}}"
+          test -d "$sdk"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install -m 755 /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
+      - name: Import all actual game assets
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user Pillow
+          python3 tools/import_photos.py
+          python3 tools/import_audio.py
+          python3 tools/import_casual.py
+          python3 tools/import_finish.py
+          python3 tools/import_thumbnails.py
+          python3 -c 'import json,pathlib; p=pathlib.Path("art/photos"); c=json.loads((p/"credits.json").read_text()); assert len(c)==28; assert all((p/(x["id"]+".jpg")).stat().st_size>0 for x in c)'
+      - name: Configure Android SDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          EOF
+      - name: Gate release on gameplay tests
+        run: |
+          set -euo pipefail
+          mkdir -p dist screenshots
+          godot --headless --editor --import --path . --quit
+          timeout 360 xvfb-run -a -s "-screen 0 1600x1600x24" godot --path . --audio-driver Dummy --rendering-method gl_compatibility --resolution 720x1280 -- --capture 2>&1 | tee dist/qa.log
+          if grep -E 'SCRIPT ERROR|ERROR:|Parse Error' dist/qa.log; then exit 1; fi
+          for f in 05-completed 16-expert-difficulty 17-expert-300 17-expert-400 17-expert-500 20-settings-ar 21-zoom-500 22-gallery-scroll 23-board-pan; do test -s screenshots/$f.png; done
+      - name: Export optimized unsigned release
+        run: |
+          set -euo pipefail
+          godot --headless --path . --export-release "Android Release" "$PWD/dist/Jigvanta-release-unsigned.apk"
+          test -s dist/Jigvanta-release-unsigned.apk
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/aapt" dump badging dist/Jigvanta-release-unsigned.apk > dist/package.txt
+          grep -F "package: name='com.mhmmad.jigvanta'" dist/package.txt
+          if grep -q 'application-debuggable' dist/package.txt; then exit 1; fi
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/Jigvanta-release-unsigned.apk') as z:
+              names=set(z.namelist())
+              assert z.testzip() is None
+              assert any(x.startswith('lib/arm64-v8a/') and x.endswith('.so') for x in names)
+              assert any(x.startswith('lib/armeabi-v7a/') and x.endswith('.so') for x in names)
+              assert 'assets/art/photos/credits.json' in names
+          PY
+      - name: Sign only with the permanent owner key
+        id: sign
+        env:
+          KEY_B64: ${{ secrets.JIGVANTA_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.JIGVANTA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JIGVANTA_KEY_ALIAS }}
+          KEY_ALIAS_PASS: ${{ secrets.JIGVANTA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_ALIAS_PASS" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Permanent signing key not configured. Unsigned candidate is not publishable."
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/jigvanta-release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          sdk="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          "$sdk/zipalign" -p -f 4 dist/Jigvanta-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEY_PASS --key-pass env:KEY_ALIAS_PASS --out dist/Jigvanta-release.apk "$RUNNER_TEMP/aligned.apk"
+          "$sdk/apksigner" verify --verbose --print-certs dist/Jigvanta-release.apk | tee dist/signature.txt
+          "$sdk/zipalign" -c -p 4 dist/Jigvanta-release.apk
+          (cd dist && sha256sum Jigvanta-release.apk > SHA256SUMS.txt)
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: Jigvanta-Release-APK
+          path: |
+            dist/Jigvanta-release.apk
+            dist/signature.txt
+            dist/package.txt
+            dist/SHA256SUMS.txt
+            dist/qa.log
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'false'
+        with:
+          name: Jigvanta-Unsigned-Release-NOT-FOR-PUBLISHING
+          path: |
+            dist/Jigvanta-release-unsigned.apk
+            dist/package.txt
+            dist/qa.log
+          if-no-files-found: error
