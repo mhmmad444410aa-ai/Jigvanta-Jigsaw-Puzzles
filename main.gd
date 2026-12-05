@@ -40,6 +40,16 @@ var preview_overlay:Control
 var game_hud:Control
 var saved_board_origin=Vector2.ZERO
 var saved_cell:float=0.0
+var board_clip:Control
+var board_world:Node2D
+var zoom_factor:float=1.0
+var zoom_shift=Vector2.ZERO
+var pan_active=false
+var pan_last=Vector2.ZERO
+var pan_mode=false
+var preferred_guide=true
+var chosen_language=""
+var autosave_clock=0.0
 var tray_ids: Array = []
 var tray_label: Label
 var preview_on = true
@@ -64,12 +74,13 @@ var family_photos = ["res://art/kids/balloons_deluxe.svg","res://art/kids/garden
 var scenic_photos: Array = []
 var photos = ["res://art/landscape.svg","res://art/coast.svg","res://art/garden.svg"]
 func _ready():
+	layout_direction=Control.LAYOUT_DIRECTION_LTR
 	install_skin()
 	load_rewards()
 	load_photo_catalog()
 	load_3d_art()
 	scenic_photos=photos.duplicate()
-	lang = OS.get_locale_language()
+	lang = chosen_language if WORDS.has(chosen_language) else OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
 	show_home()
 	if "--capture" in OS.get_cmdline_user_args():
@@ -105,8 +116,11 @@ func clear_screen():
 	var visible_size:Vector2=get_viewport_rect().size
 	layout_extra=clampf(visible_size.y-1280.0,0.0,480.0) if screen=="game" else 0.0
 	position=Vector2(maxf(0.0,(visible_size.x-720.0)*0.5),maxf(0.0,(visible_size.y-1280.0-layout_extra)*0.5))
-	board_height=420.0+layout_extra*0.48
+	board_height=358.0+layout_extra*0.48
 	preview_overlay=null
+	board_clip=null
+	board_world=null
+	pan_active=false
 	drag = -1
 	active_touch = -1
 	for child in get_children():
@@ -233,18 +247,30 @@ func daily_puzzle():
 	play_mode="classic"
 	kids_mode=false
 	photos=scenic_photos.duplicate()
-	var date = Time.get_date_dict_from_system()
-	image_index = (int(date.year)*372+int(date.month)*31+int(date.day))%photos.size()
+	image_index=daily_index()
 	cols=6
 	rows=4
 	start(false)
 func show_languages():
-	screen = "languages"
-	clear_screen(); panel()
-	label(w(2),48)
-	button(phrase(["Sound effects","المؤثرات الصوتية","Efeitos sonoros","Звуковые эффекты","Ses efektleri"])+": "+("✓" if sound_enabled else "×"),func(): sound_enabled=not sound_enabled; persist_rewards(); show_languages())
-	for code in WORDS:
-		button({"en":"English","ar":"العربية","pt":"Português","ru":"Русский","tr":"Türkçe"}[code],func(): lang=code; show_home())
+	screen="languages"
+	clear_screen()
+	mount_screen(preload("res://ui/settings.tscn"))
+
+func select_language(code:String):
+	if not WORDS.has(code): return
+	lang=code
+	chosen_language=code
+	persist_rewards()
+	show_languages()
+
+func daily_index()->int:
+	var date=Time.get_date_dict_from_system()
+	var pool:Array=[]
+	for i in range(scenic_photos.size()):
+		if not str(scenic_photos[i]).get_file().begins_with("expert_"): pool.append(i)
+	if pool.is_empty(): return 0
+	return int(pool[(int(date.year)*372+int(date.month)*31+int(date.day))%pool.size()])
+
 func light_surface(parent:Control,rect:Rect2):
 	var p=Panel.new()
 	p.position=rect.position
@@ -282,13 +308,19 @@ func start(restoring:bool):
 	hints_used=0
 	edge_only=false
 	tray_page=0
-	preview_on=true
+	preview_on=preferred_guide
+	zoom_factor=1.0
+	zoom_shift=Vector2.ZERO
+	pan_mode=false
+	autosave_clock=0.0
 	tray_ids.clear()
-	tex=load(photos[image_index]); cell=minf(636.0/cols,board_height/rows)
+	tex=prepare_puzzle_texture(load(photos[image_index]))
+	cell=minf(636.0/cols,board_height/rows)
 	origin=Vector2((720-cols*cell)/2.0,220+(board_height-rows*cell)/2.0)
-	tray_scale=maxf(1.0,64.0/cell) if cols*rows>=300 else 1.0
+	tray_scale=maxf(1.0,70.0/cell) if cols*rows>=96 else 1.0
 	if cols*rows>=300: preview_on=false
 	paths.clear(); meshes.clear()
+	make_board_layer()
 	if not restoring:
 		positions.clear()
 		locked.clear()
@@ -340,9 +372,12 @@ func start(restoring:bool):
 						node.position=origin+(node.position-saved_board_origin)*cell/saved_cell
 					node.z_index=2
 					positions[id]=node.position
+					board_attach(id,node.position)
 				else: tray_ids.append(id)
 			else:
 				node.position=target(y*cols+x)
+				positions[y*cols+x]=node.position
+				board_attach(y*cols+x,node.position)
 				shadow.hide()
 				depth.hide()
 	if not restoring: tray_ids.shuffle()
@@ -360,8 +395,76 @@ func start(restoring:bool):
 	hud.preview_requested.connect(show_reference)
 	hud.edges_requested.connect(func(): edge_only=not edge_only; tray_page=0; layout_tray())
 	hud.shuffle_requested.connect(func(): tray_ids.shuffle(); layout_tray())
+	hud.zoom_requested.connect(change_zoom)
+	hud.pan_requested.connect(func(): pan_mode=not pan_mode; hud.update_zoom(self))
+	board_world.queue_redraw()
 	layout_tray()
 	refresh(); save_game(); queue_redraw()
+func prepare_puzzle_texture(source:Texture2D)->Texture2D:
+	# Crop proportionally instead of stretching photographs into the selected grid.
+	var img:Image=source.get_image()
+	if img==null or img.is_empty(): return source
+	if img.is_compressed() and img.decompress()!=OK: return source
+	var ratio:float=float(cols)/float(rows)
+	var width:int=img.get_width()
+	var height:int=img.get_height()
+	var crop_width:int=mini(width,maxi(1,roundi(float(height)*ratio)))
+	var crop_height:int=mini(height,maxi(1,roundi(float(width)/ratio)))
+	img=img.get_region(Rect2i((width-crop_width)/2,(height-crop_height)/2,crop_width,crop_height))
+	if maxi(crop_width,crop_height)>1600:
+		var factor:float=1600.0/float(maxi(crop_width,crop_height))
+		img.resize(maxi(1,roundi(crop_width*factor)),maxi(1,roundi(crop_height*factor)),Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(img)
+
+func make_board_layer():
+	board_clip=Control.new()
+	board_clip.position=Vector2(24,198)
+	board_clip.size=Vector2(672,board_height+44)
+	board_clip.clip_contents=true
+	board_clip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(board_clip)
+	board_world=Node2D.new()
+	board_world.set_script(preload("res://ui/zoom_board.gd"))
+	board_clip.add_child(board_world)
+	board_world.configure(self)
+	update_board_transform()
+
+func board_attach(id:int,logical:Vector2):
+	var node:Polygon2D=meshes[id]
+	if node.get_parent()!=board_world: node.reparent(board_world,false)
+	node.position=logical
+	node.scale=Vector2.ONE
+	node.visible=true
+
+func board_bounds()->Rect2:
+	return Rect2(origin,Vector2(cols,rows)*cell)
+
+func board_to_view(p:Vector2)->Vector2:
+	return p*zoom_factor+zoom_shift
+
+func view_to_board(p:Vector2)->Vector2:
+	return (p-zoom_shift)/zoom_factor
+
+func update_board_transform():
+	var area:Rect2=board_bounds()
+	var center:Vector2=area.get_center()
+	var limits:Vector2=area.size*(zoom_factor-1.0)*0.5
+	var normal:Vector2=center*(1.0-zoom_factor)
+	zoom_shift=zoom_shift.clamp(normal-limits,normal+limits)
+	board_world.position=zoom_shift-board_clip.position
+	board_world.scale=Vector2.ONE*zoom_factor
+	board_world.queue_redraw()
+	if is_instance_valid(game_hud): game_hud.update_zoom(self)
+
+func change_zoom(delta:int):
+	if drag>=0: return
+	var center:Vector2=board_bounds().get_center()
+	var logical:Vector2=view_to_board(center)
+	zoom_factor=1.0 if delta==0 else clampf(zoom_factor+float(delta)*0.5,1.0,3.0)
+	zoom_shift=center-logical*zoom_factor
+	if zoom_factor==1.0: pan_mode=false
+	update_board_transform()
+
 func piece_polygon(x:int,y:int)->PackedVector2Array:
 	var a=PackedVector2Array()
 	var corners=[Vector2.ZERO,Vector2(cell,0),Vector2(cell,cell),Vector2(0,cell)]
@@ -385,7 +488,6 @@ func _draw():
 
 func _input(e):
 	if screen!="game" or is_instance_valid(preview_overlay): return
-	# Use the native mouse event OR its single touch-emulated equivalent, never both.
 	var press=false
 	var release=false
 	var motion=false
@@ -398,45 +500,67 @@ func _input(e):
 		motion=true
 		pos=get_global_transform_with_canvas().affine_inverse()*e.position
 	else: return
-	if press and pos.y>200 and pos.y<1120+layout_extra:
-		var candidates:Array=[]
-		for id in loose_ids: candidates.append(id)
+	if press and (board_clip.get_rect().has_point(pos) or Rect2(24,756+layout_extra*0.48,672,368+layout_extra*0.52).has_point(pos)):
+		var in_board:bool=board_clip.get_rect().has_point(pos)
+		if pan_mode and in_board and zoom_factor>1.0:
+			pan_active=true
+			pan_last=pos
+			get_viewport().set_input_as_handled()
+			return
+		var candidates:Array=loose_ids.duplicate()
 		candidates.reverse()
-		for id in tray_ids: candidates.append(id)
+		candidates.append_array(tray_ids)
 		for id in candidates:
 			var node:Polygon2D=meshes[id]
 			if not node.visible or locked[id]: continue
-			var local:Vector2=(pos-node.position)/node.scale
+			var on_board:bool=node.get_parent()==board_world
+			if on_board and not in_board: continue
+			var local:Vector2=view_to_board(pos)-node.position if on_board else (pos-node.position)/node.scale
 			if not Geometry2D.is_point_in_polygon(local,paths[id]) and not Rect2(Vector2(-3,-3),Vector2(cell+6,cell+6)).has_point(local): continue
 			drag=id
 			offset=local
-			node.scale=Vector2.ONE
-			node.position=pos-offset
+			if on_board: node.reparent(self,false)
+			node.scale=Vector2.ONE*(zoom_factor if in_board else tray_scale)
+			node.position=pos-offset*node.scale
 			node.z_index=10
 			node.get_node("PieceShadow").position=Vector2(4,6)
 			node.get_node("PieceShadow").color.a=0.40
 			get_viewport().set_input_as_handled()
 			break
-	if motion and drag>=0:
-		meshes[drag].position=pos-offset
+		if drag<0 and in_board and zoom_factor>1.0:
+			pan_active=true
+			pan_last=pos
+			get_viewport().set_input_as_handled()
+	if motion and pan_active:
+		zoom_shift+=pos-pan_last
+		pan_last=pos
+		update_board_transform()
 		get_viewport().set_input_as_handled()
-	if release and drag>=0:
+	elif motion and drag>=0:
+		var node:Polygon2D=meshes[drag]
+		node.scale=Vector2.ONE*(zoom_factor if board_clip.get_rect().has_point(pos) else tray_scale)
+		node.position=pos-offset*node.scale
+		get_viewport().set_input_as_handled()
+	if release and pan_active:
+		pan_active=false
+		get_viewport().set_input_as_handled()
+	elif release and drag>=0:
 		var id:int=drag
 		drag=-1
 		var node:Polygon2D=meshes[id]
-		node.position=pos-offset
 		node.get_node("PieceShadow").position=Vector2(2,3)
 		node.get_node("PieceShadow").color.a=0.32
-		if node.position.distance_to(target(id))<cell*0.52:
+		var logical:Vector2=view_to_board(pos)-offset
+		if board_clip.get_rect().has_point(pos) and logical.distance_to(target(id))<cell*0.52:
 			lock_piece(id)
-		elif Rect2(origin,Vector2(cols,rows)*cell).grow(cell*0.30).has_point(node.position+Vector2.ONE*cell*0.5):
+		elif board_clip.get_rect().has_point(pos) and board_bounds().grow(cell*0.30).has_point(logical+Vector2.ONE*cell*0.5):
 			tray_ids.erase(id)
 			loose_ids.erase(id)
 			loose_ids.append(id)
 			node.z_index=2
-			node.position=node.position.clamp(origin-Vector2.ONE*cell*0.15,origin+Vector2(cols-1,rows-1)*cell+Vector2.ONE*cell*0.15)
-			node.visible=true
-			move_child(node,get_child_count()-1)
+			logical=logical.clamp(origin-Vector2.ONE*cell*0.15,origin+Vector2(cols-1,rows-1)*cell+Vector2.ONE*cell*0.15)
+			board_attach(id,logical)
+			positions[id]=logical
 			layout_tray()
 		else:
 			loose_ids.erase(id)
@@ -444,7 +568,6 @@ func _input(e):
 			node.z_index=0
 			tray_page=maxi(0,floori(float(tray_ids.find(id))/maxi(1,tray_size)))
 			layout_tray()
-		positions[id]=node.position
 		save_game()
 		refresh()
 		get_viewport().set_input_as_handled()
@@ -470,7 +593,7 @@ func show_reference():
 	pic.size=Vector2(672,730+layout_extra)
 	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	preview_overlay.add_child(pic)
-	var toggle=place_button(preview_overlay,phrase(["Board guide","دليل اللوحة","Guia do tabuleiro","Подсказка на поле","Tahta kılavuzu"])+": "+("✓" if preview_on else "×"),Rect2(24,920+layout_extra,672,90),func(): preview_on=not preview_on; queue_redraw(); preview_overlay.queue_free(); preview_overlay=null,Color("24576d"))
+	var toggle=place_button(preview_overlay,phrase(["Board guide","دليل اللوحة","Guia do tabuleiro","Подсказка на поле","Tahta kılavuzu"])+": "+("✓" if preview_on else "×"),Rect2(24,920+layout_extra,672,90),func(): preview_on=not preview_on; board_world.queue_redraw(); preview_overlay.queue_free(); preview_overlay=null,Color("24576d"))
 	toggle.add_theme_font_size_override("font_size",29)
 	place_button(preview_overlay,phrase(["Continue puzzle","متابعة اللغز","Continuar","Продолжить","Devam et"]),Rect2(24,1030+layout_extra,672,96),func(): preview_overlay.queue_free(); preview_overlay=null,Color("23864d"))
 
@@ -482,7 +605,11 @@ func progress_text()->String:
 
 func lock_piece(i:int):
 	loose_ids.erase(i)
-	locked[i]=true; meshes[i].z_index=0; meshes[i].scale=Vector2.ONE; meshes[i].position=target(i); positions[i]=target(i); meshes[i].visible=true; move_child(meshes[i],0)
+	locked[i]=true
+	board_attach(i,target(i))
+	meshes[i].z_index=0
+	positions[i]=target(i)
+	board_world.move_child(meshes[i],0)
 	var shadow=meshes[i].get_node_or_null("PieceShadow")
 	if shadow: shadow.hide()
 	var depth=meshes[i].get_node_or_null("PieceDepth")
@@ -556,6 +683,17 @@ func capture_screens():
 	seed(12345)
 	show_home()
 	await capture_frame("01-home")
+	show_languages()
+	await capture_frame("20-settings-en")
+	if find_child("SettingsSound",true,false)==null or find_child("SettingsBack",true,false)==null:
+		push_error("Settings controls missing")
+		get_tree().quit(41)
+		return
+	lang="ar"
+	show_languages()
+	await capture_frame("20-settings-ar")
+	lang="en"
+	show_home()
 	show_gallery()
 	await capture_frame("02-gallery")
 	difficulty()
@@ -697,7 +835,7 @@ func capture_screens():
 		press_event.pressed=true
 		press_event.position=node.to_global(local_center)
 		_input(press_event)
-		if drag!=id or node.scale!=Vector2.ONE:
+		if drag!=id:
 			push_error("Expert drag did not start")
 			get_tree().quit(23)
 			return
@@ -718,6 +856,21 @@ func capture_screens():
 			get_tree().quit(25)
 			return
 		await capture_frame("17-expert-"+str(count))
+		if count==500:
+			change_zoom(1)
+			change_zoom(1)
+			if zoom_factor!=2.0 or board_world.scale!=Vector2(2,2):
+				get_tree().quit(42)
+				return
+			await capture_frame("21-zoom-500")
+			var point:Vector2=target(id)
+			if view_to_board(board_to_view(point)).distance_to(point)>0.01:
+				get_tree().quit(43)
+				return
+			change_zoom(0)
+			if zoom_factor!=1.0 or zoom_shift.length()>0.01:
+				get_tree().quit(44)
+				return
 		print("Verified expert puzzle: ",count," pieces, drag/snap, 10 locked")
 	get_tree().quit()
 
@@ -788,6 +941,10 @@ func is_edge(id:int)->bool:
 func _process(delta:float):
 	if screen=="game" and not victory_shown and not is_instance_valid(preview_overlay) and is_instance_valid(elapsed_label):
 		elapsed_seconds+=delta
+		autosave_clock+=delta
+		if autosave_clock>=15.0 and drag<0:
+			autosave_clock=0.0
+			save_game()
 		var seconds=int(elapsed_seconds)
 		elapsed_label.text="%02d:%02d" % [seconds/60,seconds%60]
 
@@ -813,12 +970,14 @@ func load_rewards():
 	if data is Dictionary:
 		rewards=data.get("records",{})
 		sound_enabled=bool(data.get("sound",true))
+		preferred_guide=bool(data.get("guide",true))
+		chosen_language=str(data.get("language",""))
 		for record in rewards.values():
 			earned_stars+=int(record.get("stars",0))
 func persist_rewards():
 	if capture_mode: return
 	var file=FileAccess.open("user://rewards.json",FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify({"records":rewards,"sound":sound_enabled}))
+	if file: file.store_string(JSON.stringify({"records":rewards,"sound":sound_enabled,"guide":preferred_guide,"language":chosen_language}))
 func register_completion():
 	var key=photos[image_index]+":"+str(cols)+"x"+str(rows)
 	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)

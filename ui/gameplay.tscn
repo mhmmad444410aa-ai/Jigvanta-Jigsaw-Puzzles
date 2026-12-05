@@ -126,3 +126,32 @@ offset_top = 0.0
 offset_right = 672.0
 offset_bottom = 90.0
 text = "›"
+
+[node name="ZoomBar" type="Control" parent="."]
+offset_left = 28.0
+offset_top = 599.0
+offset_right = 692.0
+offset_bottom = 653.0
+mouse_filter = 2
+
+[node name="Minus" type="Button" parent="ZoomBar"]
+offset_right = 116.0
+offset_bottom = 52.0
+text = "−"
+
+[node name="Reset" type="Button" parent="ZoomBar"]
+offset_left = 126.0
+offset_right = 278.0
+offset_bottom = 52.0
+text = "100%"
+
+[node name="Plus" type="Button" parent="ZoomBar"]
+offset_left = 288.0
+offset_right = 404.0
+offset_bottom = 52.0
+text = "+"
+
+[node name="Pan" type="Button" parent="ZoomBar"]
+offset_left = 414.0
+offset_right = 664.0
+offset_bottom = 52.0
