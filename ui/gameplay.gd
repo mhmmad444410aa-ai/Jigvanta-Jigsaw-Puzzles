@@ -14,6 +14,7 @@ func configure(app: Control):
 	progress.add_theme_color_override("font_color",Color("fff5df"))
 	elapsed.add_theme_color_override("font_color",Color("e8c795"))
 	tray_label.add_theme_color_override("font_color",Color("243b35"))
+	tray_label.add_theme_font_size_override("font_size",25)
 	meter.max_value=app.cols*app.rows
 	var actions = [
 		[$Header/Home,app.w(5),home_requested,Color("24576d")],
@@ -35,7 +36,7 @@ func configure(app: Control):
 	$Footer/Previous.pressed.connect(func(): page_requested.emit(-1))
 	$Footer/Next.pressed.connect(func(): page_requested.emit(1))
 	var fill=StyleBoxFlat.new()
-	fill.bg_color=Color("e7b758")
+	fill.bg_color=Color("edc16f")
 	fill.set_border_width_all(1)
 	fill.border_color=Color("f7d9a0")
 	fill.set_corner_radius_all(11)

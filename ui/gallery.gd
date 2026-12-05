@@ -13,6 +13,7 @@ func configure(owner_app: Control):
 	add_child(bg)
 	var header=Panel.new()
 	header.size=Vector2(720,116)
+	header.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	header.add_theme_stylebox_override("panel",surface(INK,0))
 	add_child(header)
 	app.populate_header(self,app.phrase(["Collections","المجموعات","Coleções","Коллекции","Koleksiyonlar"]),app.show_home)
@@ -59,6 +60,7 @@ func configure(owner_app: Control):
 		b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
 		b.position=Vector2(10,10)
 		b.size=Vector2(618,286)
+		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		tile.add_child(b)
 		b.pressed.connect(func(): app.image_index=i; app.difficulty())
 		var category:String=category_for(path)
@@ -92,7 +94,7 @@ func surface(color:Color,radius:int)->StyleBoxFlat:
 	st.bg_color=color
 	st.set_corner_radius_all(radius)
 	if radius>0:
-		st.set_border_width_all(2)
+		st.set_border_width_all(3)
 		st.border_color=GOLD
 		st.shadow_size=5
 		st.shadow_color=Color(0.2,0.15,0.08,0.18)

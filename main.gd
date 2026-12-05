@@ -155,7 +155,7 @@ func style_button(b:Button, accent:Color):
 			for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 				skin.set_texture_margin(side,margin)
 				skin.set_content_margin(side,10)
-			skin.modulate_color=Color(0.78,0.78,0.78) if state=="pressed" else (Color(1.12,1.12,1.12) if state=="hover" else Color.WHITE)
+			skin.modulate_color=Color(0.72,0.72,0.72) if state=="pressed" else (Color(1.05,1.05,1.05) if state=="hover" else Color.WHITE)
 			b.add_theme_stylebox_override(state,skin)
 func button(s:String, action:Callable):
 	var b = Button.new()
@@ -518,6 +518,12 @@ func capture_screens():
 		return
 	show_victory()
 	await capture_frame("09-victory")
+	hints_used=0
+	show_victory()
+	await capture_frame("12-victory-three-stars")
+	hints_used=1
+	show_victory()
+	await capture_frame("12-victory-two-stars")
 	open_family()
 	await capture_frame("06-family-gallery")
 	difficulty()
@@ -536,6 +542,14 @@ func capture_screens():
 		open_mode("kids")
 		difficulty()
 		await capture_frame("11-difficulty-"+code)
+		show_gallery()
+		await capture_frame("13-gallery-"+code)
+		cols=3
+		rows=2
+		start(false)
+		await capture_frame("14-gameplay-"+code)
+		show_victory()
+		await capture_frame("15-victory-"+code)
 	get_tree().quit()
 
 func show_credits():
@@ -556,6 +570,10 @@ func show_credits():
 		item.text = str(entry.get("file","")) + "\n" + str(entry.get("author","")) + "\n" + str(entry.get("license","")) + "\n" + str(entry.get("license_url","")) + "\n" + str(entry.get("source","")) + "\n"
 		item.add_theme_font_size_override("font_size",20)
 		list.add_child(item)
+	var icons=Label.new()
+	icons.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	icons.text="Tabler Icons — Paweł Kuna — MIT\nhttps://github.com/tabler/tabler-icons\n"
+	list.add_child(icons)
 	button(w(5),show_home)
 
 func layout_tray():

@@ -16,10 +16,12 @@ func configure(owner_app: Control):
 	var brand=app.place_label(header,"Jigvanta",Rect2(140,19,435,76),58,IVORY)
 	brand.add_theme_color_override("font_shadow_color",Color("152923"))
 	brand.add_theme_constant_override("shadow_offset_y",3)
-	app.place_label(header,"JIGSAW PUZZLES",Rect2(143,91,414,32),20,Color("e3c69d"))
+	app.place_label(header,app.phrase(["JIGSAW PUZZLES","ألغاز تركيب الصور","QUEBRA-CABEÇAS","ПАЗЛЫ","YAPBOZLAR"]),Rect2(143,91,414,32),20,Color("e3c69d"))
 	app.place_button(header,"⚙",Rect2(610,39,78,72),app.show_languages,Color("24576d"))
 	var hero=surface(self,Rect2(24,164,672,378),Color("243b35"),26)
-	image_at(hero,app.scenic_photos[0],Rect2(8,8,656,238),true)
+	var date=Time.get_date_dict_from_system()
+	var daily_index:int=(int(date.year)*372+int(date.month)*31+int(date.day))%app.scenic_photos.size()
+	image_at(hero,app.scenic_photos[daily_index],Rect2(8,8,656,238),true)
 	var title=app.place_label(hero,app.phrase(["Daily puzzle","لغز اليوم","Desafio diário","Пазл дня","Günün yapbozu"]),Rect2(24,252,380,58),36,IVORY)
 	var detail=app.place_label(hero,"24 "+app.w(7),Rect2(26,312,300,40),24,Color("e3c69d"))
 	var play=app.place_button(hero,app.w(0),Rect2(422,268,226,82),app.daily_puzzle,Color("23864d"))
@@ -51,7 +53,7 @@ func surface(parent:Control,rect:Rect2,color:Color,radius:int)->Panel:
 	st.bg_color=color
 	st.set_corner_radius_all(radius)
 	if radius>0:
-		st.set_border_width_all(2)
+		st.set_border_width_all(3)
 		st.border_color=GOLD
 		st.shadow_color=Color(0.16,0.12,0.06,0.25)
 		st.shadow_size=8

@@ -1,0 +1,4 @@
+Tabler Icons — https://github.com/tabler/tabler-icons
+MIT license, see LICENSE.txt.
+Source files: icons/filled/star.svg, icons/outline/star.svg, icons/filled/sparkles.svg, icons/outline/clock.svg, icons/outline/puzzle.svg, icons/outline/bulb.svg.
+Adaptations: white tintable paint and 192px rasterization dimensions; paths unchanged.

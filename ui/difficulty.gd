@@ -27,6 +27,7 @@ func configure(owner_app: Control):
 	preview.size=Vector2(660,510)
 	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	frame.add_child(preview)
 	var heading=app.place_label(self,app.phrase(["Choose your challenge","اختر مستوى التحدي","Escolha seu desafio","Выберите сложность","Zorluk seç"]),Rect2(24,672,672,60),34,INK)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -60,7 +61,7 @@ func surface(color:Color,radius:int)->StyleBoxFlat:
 	st.bg_color=color
 	st.set_corner_radius_all(radius)
 	if radius>0:
-		st.set_border_width_all(2)
+		st.set_border_width_all(3)
 		st.border_color=GOLD
 		st.shadow_size=5
 		st.shadow_color=Color(0.2,0.15,0.08,0.18)
