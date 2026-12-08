@@ -8,7 +8,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,7 +28,7 @@ jobs:
           sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK setup failed}}"
           test -d "$sdk"
           echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
-          sdkmanager --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          sdkmanager --sdk_root="$sdk" "platform-tools" "build-tools;34.0.0" "platforms;android-34" "ndk;23.2.8568313"
           curl -fL --retry 3 https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install -m 755 /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
@@ -37,6 +37,10 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
           test -s "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
+      - name: Prepare native Petal Ads Gradle template
+        run: |
+          python3 -m py_compile tools/prepare_ads_android.py
+          python3 tools/prepare_ads_android.py
       - name: Import all actual game assets
         run: |
           set -euo pipefail
@@ -92,6 +96,19 @@ jobs:
           PY
           (cd dist && sha256sum Jigvanta-test.apk > SHA256SUMS.txt)
           ls -lh "$apk"
+      - name: Verify native advertising integration in APK
+        run: |
+          set -euo pipefail
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/aapt" dump xmltree dist/Jigvanta-test.apk AndroidManifest.xml > dist/ads-manifest.txt
+          grep -F JigvantaAds dist/ads-manifest.txt
+          grep -F android.permission.INTERNET dist/ads-manifest.txt
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/Jigvanta-test.apk') as z:
+              dex=b''.join(z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex'))
+              for value in (b'JigvantaAds',b'f63j2bmqfk',b'x8durrjr1v',b'com/huawei/hms/ads'):
+                  assert value in dex, 'Missing ads component: '+str(value)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: Jigvanta-Android-APK
@@ -100,5 +117,6 @@ jobs:
             dist/SHA256SUMS.txt
             dist/signature.txt
             dist/package.txt
+            dist/ads-manifest.txt
           if-no-files-found: error
           retention-days: 30

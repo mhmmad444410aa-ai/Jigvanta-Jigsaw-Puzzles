@@ -1,6 +1,11 @@
 extends Control
 const BoardSkin = preload("res://ui/board_skin.gd")
 const SAVE = "user://puzzle.json"
+const PRIVACY_URL = "https://mhmmad444410aa-ai.github.io/Privacy-Policies/jigvanta.html"
+var ads_allowed=false
+var ads_bridge: Object
+var ads_screen=""
+var ads_retry_clock=0.0
 const WORDS = {
 "en":["Play","Continue","Language","Choose difficulty","Hint","Home","Completed!","Pieces"],
 "ar":["العب","متابعة","اللغة","اختر الصعوبة","تلميح","الرئيسية","أحسنت!","قطعة"],
@@ -83,10 +88,48 @@ func _ready():
 	scenic_photos=photos.duplicate()
 	lang = chosen_language if WORDS.has(chosen_language) else OS.get_locale_language()
 	if not WORDS.has(lang): lang = "en"
+	capture_mode = "--capture" in OS.get_cmdline_user_args()
+	if not capture_mode and OS.get_name()=="Android" and Engine.has_singleton("JigvantaAds"):
+		ads_bridge=Engine.get_singleton("JigvantaAds")
+		ads_bridge.setEnabled(ads_allowed)
+		get_viewport().size_changed.connect(_ads_viewport_changed)
 	show_home()
-	if "--capture" in OS.get_cmdline_user_args():
-		capture_mode = true
-		capture_screens.call_deferred()
+	if capture_mode: capture_screens.call_deferred()
+func _ads_viewport_changed():
+	if screen=="home":
+		_refresh_ad_home.call_deferred()
+func _refresh_ad_home():
+	if screen=="home" and not capture_mode:
+		show_home()
+func sync_ads(force:bool=false):
+	if not is_instance_valid(ads_bridge) or capture_mode: return
+	var destination:String=screen
+	if screen=="game" or screen=="victory":
+		destination="classic_"+screen if play_mode=="classic" and not kids_mode else "protected_"+screen
+	if force or destination!=ads_screen:
+		ads_screen=destination
+		ads_bridge.setScreen(destination)
+func set_ads_allowed(allowed:bool):
+	ads_allowed=allowed
+	persist_rewards()
+	if is_instance_valid(ads_bridge):
+		ads_bridge.setEnabled(allowed)
+		sync_ads(true)
+	show_languages()
+func request_ad_permission():
+	if ads_allowed:
+		set_ads_allowed(false)
+		return
+	var dialog=ConfirmationDialog.new()
+	dialog.title=phrase(["Advertising preferences","تفضيلات الإعلانات","Preferências de anúncios","Настройки рекламы","Reklam tercihleri"])
+	dialog.dialog_text=phrase(["I am an adult and agree to optional non-personalised Huawei Petal Ads. Device and ad event data may be processed. The game works without ads. Review the privacy policy before agreeing.","أنا بالغ وأوافق على إعلانات هواوي غير المخصصة والاختيارية. قد تُعالج بيانات الجهاز والإعلانات. تعمل اللعبة دون إعلانات. راجع سياسة الخصوصية قبل الموافقة.","Sou adulto e concordo com anúncios opcionais não personalizados da Huawei. Dados técnicos e eventos de anúncios podem ser tratados. O jogo funciona sem anúncios. Leia a política de privacidade.","Я совершеннолетний и согласен на необязательную неперсонализированную рекламу Huawei. Возможна обработка технических данных и событий рекламы. Игра работает без рекламы. Прочитайте политику конфиденциальности.","Yetişkinim ve isteğe bağlı kişiselleştirilmemiş Huawei reklamlarını kabul ediyorum. Cihaz ve reklam verileri işlenebilir. Oyun reklamsız çalışır. Gizlilik politikasını okuyun."])
+	dialog.ok_button_text=phrase(["Agree","أوافق","Aceitar","Согласен","Kabul et"])
+	add_child(dialog)
+	dialog.confirmed.connect(func(): set_ads_allowed(true))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(620,460))
+func open_privacy_policy():
+	OS.shell_open(PRIVACY_URL)
 func load_3d_art():
 	var kinds=["balloons","garden","space","train","fruit","village"]
 	for i in range(kinds.size()):
@@ -115,6 +158,7 @@ func mount_screen(scene_resource:PackedScene):
 	view.size=Vector2(720,screen_height)
 	view.configure(self)
 func clear_screen():
+	sync_ads()
 	var visible_size:Vector2=get_viewport_rect().size
 	screen_height=maxf(1280.0,visible_size.y)
 	layout_extra=clampf(screen_height-1280.0,0.0,480.0) if screen=="game" else 0.0
@@ -1051,11 +1095,20 @@ func show_victory():
 	screen="victory"
 	clear_screen()
 	mount_screen(preload("res://ui/victory.tscn"))
+	if victory_shown and not capture_mode and ads_allowed and play_mode=="classic" and is_instance_valid(ads_bridge):
+		await get_tree().create_timer(1.5).timeout
+		if screen=="victory" and play_mode=="classic" and ads_allowed:
+			ads_bridge.puzzleCompleted()
 func is_edge(id:int)->bool:
 	var x=id%cols
 	var y=floori(float(id)/cols)
 	return x==0 or y==0 or x==cols-1 or y==rows-1
 func _process(delta:float):
+	if ads_allowed and is_instance_valid(ads_bridge) and not capture_mode:
+		ads_retry_clock+=delta
+		if ads_retry_clock>=60.0:
+			ads_retry_clock=0.0
+			sync_ads(true)
 	if screen=="game" and not victory_shown and not is_instance_valid(preview_overlay) and is_instance_valid(elapsed_label):
 		elapsed_seconds+=delta
 		autosave_clock+=delta
@@ -1089,12 +1142,13 @@ func load_rewards():
 		sound_enabled=bool(data.get("sound",true))
 		preferred_guide=bool(data.get("guide",true))
 		chosen_language=str(data.get("language",""))
+		ads_allowed=bool(data.get("ads_allowed",false))
 		for record in rewards.values():
 			earned_stars+=int(record.get("stars",0))
 func persist_rewards():
 	if capture_mode: return
 	var file=FileAccess.open("user://rewards.json",FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify({"records":rewards,"sound":sound_enabled,"guide":preferred_guide,"language":chosen_language}))
+	if file: file.store_string(JSON.stringify({"records":rewards,"sound":sound_enabled,"guide":preferred_guide,"language":chosen_language,"ads_allowed":ads_allowed}))
 func register_completion():
 	var key=photos[image_index]+":"+str(cols)+"x"+str(rows)
 	var stars=3 if hints_used==0 else (2 if hints_used<=maxi(1,cols*rows/4) else 1)

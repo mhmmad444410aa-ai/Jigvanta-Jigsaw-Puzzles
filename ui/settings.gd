@@ -23,7 +23,7 @@ func configure(owner_app:Control):
 	scroll.size=Vector2(720,app.screen_height-150)
 	add_child(scroll)
 	var body=Control.new()
-	body.custom_minimum_size=Vector2(690,1230)
+	body.custom_minimum_size=Vector2(690,1470 if is_instance_valid(app.ads_bridge) else 1230)
 	scroll.add_child(body)
 	app.place_label(body,app.phrase(["Game preferences","تفضيلات اللعبة","Preferências","Настройки игры","Oyun tercihleri"]),Rect2(30,14,660,64),32,INK)
 	var sound=app.place_button(body,app.phrase(["Sound effects","المؤثرات الصوتية","Efeitos sonoros","Звуковые эффекты","Ses efektleri"])+": "+("ON ✓" if app.sound_enabled else "OFF ×"),Rect2(26,86,638,90),func(): app.sound_enabled=not app.sound_enabled; app.persist_rewards(); app.show_languages(),Color("23864d") if app.sound_enabled else Color("24576d"))
@@ -38,3 +38,9 @@ func configure(owner_app:Control):
 		b.name="Language_"+code
 	var footer=app.place_button(body,app.w(5),Rect2(26,962,638,100),app.show_home,Color("23864d"))
 	footer.name="SettingsHome"
+
+	var privacy=app.place_button(body,app.phrase(["Privacy policy","سياسة الخصوصية","Privacidade","Конфиденциальность","Gizlilik politikası"]),Rect2(26,1080,638,88),app.open_privacy_policy,Color("24576d"))
+	privacy.add_theme_font_size_override("font_size",26)
+	if is_instance_valid(app.ads_bridge):
+		var ad_button=app.place_button(body,app.phrase(["Optional ads (adults)","إعلانات اختيارية للبالغين","Anúncios opcionais (adultos)","Реклама для взрослых","İsteğe bağlı reklamlar"])+": "+("ON" if app.ads_allowed else "OFF"),Rect2(26,1186,638,100),app.request_ad_permission,Color("24576d"))
+		ad_button.add_theme_font_size_override("font_size",25)
